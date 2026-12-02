@@ -5,6 +5,25 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
   transpilePackages: ['@h-hallows/core'],
 
+  /*
+   * SUPABASE RUNS ITS OWN CERTIFICATE AUTHORITY, AND NODE HAS NEVER HEARD OF IT.
+   *
+   * The pooler presents `*.pooler.supabase.com` signed by `Supabase Intermediate 2021
+   * CA`, signed by a self-signed `Supabase Root 2021 CA`. `pg` verifies against Node's
+   * built-in roots and nothing else, so every query from a deployment failed with
+   * SELF_SIGNED_CERT_IN_CHAIN — here that surfaced as /api/health reporting
+   * `database: "unreachable"` against a database with forty tables in it, and both
+   * portals serving their "unavailable" page.
+   *
+   * The certificate is a public trust anchor, not a secret. It ships with the bundle and
+   * `NODE_EXTRA_CA_CERTS` points Node at it, which keeps verification ON. The way around
+   * is `sslmode=no-verify`, and a site that takes a household's telephone number is the
+   * wrong place to stop checking who you are talking to.
+   */
+  outputFileTracingIncludes: {
+    '/**': ['./supabase-root-ca.crt'],
+  },
+
   /**
    * Architecture spec § 6.2 and § 7. The marketing routes are indexable; the three
    * portals never are. This is the inverse of the console, which is noindex everywhere.
