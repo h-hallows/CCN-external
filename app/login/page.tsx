@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import { getDb } from '@h-hallows/core/db';
 import { mailConfigured, sendMail } from '@h-hallows/core/mail';
-import { getPortalSession, hashToken, newToken } from '@/lib/session';
+import { getPortalSession, hashToken, newToken, portalHome } from '@/lib/session';
 import { signOut } from '@/app/signOut';
 import { rateLimit } from '@/lib/rateLimit';
 import { databaseAvailable } from '@/lib/availability';
@@ -53,7 +53,7 @@ export default async function Login({
     );
   }
 
-  if (existing) redirect(existing.role === 'provider' ? '/pro' : '/portal');
+  if (existing) redirect(portalHome(existing.role));
 
   async function sendLink(formData: FormData) {
     'use server';

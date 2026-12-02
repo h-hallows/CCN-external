@@ -20,6 +20,36 @@ const SESSION_TTL_DAYS = 14;
 
 export type PortalRole = 'household' | 'provider' | 'partner';
 
+/**
+ * Where a signed-in person belongs, as a total function over the three roles.
+ *
+ * THE BUG THIS REPLACES LOCKED EVERY PARTNER OUT OF THE SITE. Three places branched on
+ * the role by hand and each handled two of the three:
+ *
+ *   app/login/page.tsx        role === 'provider' ? '/pro' : '/portal'
+ *   app/(client)/layout.tsx   role === 'provider' ? '/pro' : '/login'
+ *   app/(provider)/layout.tsx role === 'household' ? '/portal' : '/login'
+ *
+ * A partner signing in was sent to `/portal`. The client layout saw a role that was not
+ * `household`, read it as "not a provider either", and sent them to `/login`. `/login`
+ * saw a session and sent them to `/portal`. Round it went until Next gave up — so a
+ * discharge planner who opened either URL could not reach the site at all, and the
+ * partner portal itself was faultless.
+ *
+ * A `Record` over the union rather than a chain of ternaries, because the compiler then
+ * refuses the next role that is added and not handled, which is exactly the mistake
+ * that was made three times here.
+ */
+const HOME: Record<PortalRole, string> = {
+  household: '/portal',
+  provider: '/pro',
+  partner: '/partner',
+};
+
+export function portalHome(role: PortalRole): string {
+  return HOME[role];
+}
+
 export interface PortalSession {
   userId: string;
   email: string;

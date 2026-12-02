@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getPortalSession } from '@/lib/session';
+import { getPortalSession, portalHome } from '@/lib/session';
 import { databaseAvailable } from '@/lib/availability';
 import { Unavailable } from '@/components/Unavailable';
 import { Main, SkipLink, Wrap } from '@/components/layout';
@@ -19,7 +19,7 @@ export default async function PartnerLayout({ children }: { children: React.Reac
   const session = await getPortalSession();
   if (!session) redirect('/login');
   if (session.role !== 'partner') {
-    redirect(session.role === 'household' ? '/portal' : '/pro');
+    redirect(portalHome(session.role));
   }
 
   return (

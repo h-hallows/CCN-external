@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getPortalSession } from '@/lib/session';
+import { getPortalSession, portalHome } from '@/lib/session';
 import { databaseAvailable } from '@/lib/availability';
 import { Unavailable } from '@/components/Unavailable';
 import { Main, SkipLink, Wrap } from '@/components/layout';
@@ -34,7 +34,7 @@ export default async function ProviderLayout({ children }: { children: React.Rea
 
   const session = await getPortalSession();
   if (!session) redirect('/login');
-  if (session.role !== 'provider') redirect(session.role === 'household' ? '/portal' : '/login');
+  if (session.role !== 'provider') redirect(portalHome(session.role));
 
   return (
     <div data-surface="portal" style={{ minHeight: '100vh', background: 'var(--paper)', color: 'var(--ink)' }}>
