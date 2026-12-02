@@ -85,8 +85,25 @@ export default async function Schedule() {
             <div style={{ marginTop: '1.5rem' }}>
               <h2 style={{ fontSize: 'var(--step-0)' }}>Who is covering</h2>
               <Prose>
+                {/*
+                  * THREE STATES, NOT TWO. A name, nobody assigned, and somebody
+                  * assigned whose name we may not print today. The third used to render
+                  * as the first: this screen named a provider whose required credential
+                  * had expired, on the morning of a shift.
+                  *
+                  * The reason is withheld on purpose and must stay withheld. A
+                  * household has no business being told which credential of which
+                  * provider has lapsed, and the provider has every interest in it not
+                  * being broadcast to the people they might work for — the same posture
+                  * as the bench, whose copy this matches.
+                  */}
                 {s.primary ? (
                   <p>{s.primary} is the person you will usually see.</p>
+                ) : s.primaryWithheld ? (
+                  <p>
+                    Your regular is temporarily unavailable. We are on it, and we will
+                    call you rather than leave you to find out on the day.
+                  </p>
                 ) : (
                   <p>Nobody is set as your regular yet. We will call you about that.</p>
                 )}
@@ -95,6 +112,11 @@ export default async function Schedule() {
                     {s.alternates.join(' and ')}{' '}
                     {s.alternates.length === 1 ? 'has' : 'have'} agreed to cover when
                     they cannot. You can read about anyone here before they arrive.
+                  </p>
+                ) : s.alternatesWithheld > 0 ? (
+                  <p style={{ color: 'var(--ink-2)' }}>
+                    Your named cover is temporarily unavailable. We are arranging
+                    someone else and will tell you who before they arrive.
                   </p>
                 ) : (
                   <p style={{ color: 'var(--ink-2)' }}>

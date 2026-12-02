@@ -13,6 +13,7 @@
  */
 import type { Tx } from '@h-hallows/core/db';
 import { asPortalUser } from './portalDb';
+import { eligibleProviderIds } from './portal';
 import type { PortalSession } from './session';
 
 export interface CoverageGap {
@@ -30,8 +31,19 @@ export interface CaseSchedule {
   hoursPerWeek: number | null;
   /** 'Mon:AM' — the same vocabulary a provider states availability in. */
   pattern: string[];
+  /**
+   * The regular provider's name, or null when they may not be named right now.
+   *
+   * NULL IS NOT "NOBODY ASSIGNED". It is either that or "assigned and not currently
+   * eligible", and the screen must not distinguish them, because the difference is a
+   * fact about a provider's credentials that a household has no business being told.
+   * `primaryWithheld` says which so the copy can be honest without being specific.
+   */
   primary: string | null;
+  primaryWithheld: boolean;
   alternates: string[];
+  /** How many alternates are assigned but may not be named. Never why. */
+  alternatesWithheld: number;
   gaps: CoverageGap[];
 }
 
@@ -47,10 +59,43 @@ interface CaseRow {
 
 const GAP_WINDOW_DAYS = 30;
 
-export async function caseSchedules(session: PortalSession): Promise<CaseSchedule[]> {
+/**
+ * A HOUSEHOLD IS NOT TOLD THE NAME OF SOMEBODY WHO MAY NOT BE REFERRED TO THEM.
+ *
+ * This module imported no eligibility machinery at all. It read
+ * `cases.primary_provider_id` and `alternate_provider_ids`, resolved the names, and
+ * `/portal/schedule` printed them: "X is the person you will usually see", "Y have
+ * agreed to cover — you can read about anyone here before they arrive". So a provider
+ * whose required credential expired on Tuesday was still named on Wednesday as the
+ * household's regular, on the one screen a family reads the morning of a shift — while
+ * the shortlist two clicks away, which re-checks on every render, had already stopped
+ * offering them.
+ *
+ * Both lists now run through `eligibleProviderIds`, the same path the bench uses. An
+ * ineligible provider is not named and no reason is given: the copy matches the
+ * withheld-reason wording in lib/portal.ts, which exists because a credential problem
+ * is between the registry and the provider.
+ */
+export async function caseSchedules(
+  session: PortalSession,
+  now = new Date(),
+): Promise<CaseSchedule[]> {
   if (!session.householdId) return [];
 
-  return asPortalUser(session, async (tx: Tx) => {
+  /*
+   * TWO READS, SEQUENTIAL, AND THE ELEVATED ONE IS NOT INSIDE THE OTHER.
+   *
+   * `eligibleProviderIds` reads `credentials`, which a household cannot, so it runs
+   * outside the household's transaction. It must also run outside it for a reason that
+   * has nothing to do with authority: a pooled driver would hand the inner call a
+   * second connection and it would work, while the embedded single-connection one
+   * deadlocks against the transaction already open. lib/portal.ts says exactly this
+   * above `currentBenches`, and nesting it here hung the suite until it was read.
+   *
+   * So the case rows come first, the eligibility check second, and only then are the
+   * two put together.
+   */
+  const rows = await asPortalUser(session, async (tx: Tx) => {
     const cases = await tx.query<CaseRow>(
       `SELECT id, care::text AS care, starts_on::text, hours_per_week, schedule,
               primary_provider_id, alternate_provider_ids
@@ -58,7 +103,9 @@ export async function caseSchedules(session: PortalSession): Promise<CaseSchedul
         WHERE status <> 'ended' AND deleted_at IS NULL
         ORDER BY created_at DESC`,
     );
-    if (cases.length === 0) return [];
+    if (cases.length === 0) {
+      return { cases, names: [] as [string, string][], gaps: [], wanted: [] as string[] };
+    }
 
     const wanted = [...new Set(cases.flatMap((c) => [
       c.primary_provider_id, ...(c.alternate_provider_ids ?? []),
@@ -70,6 +117,8 @@ export async function caseSchedules(session: PortalSession): Promise<CaseSchedul
         `SELECT id, full_name FROM providers WHERE id = ANY($1::uuid[])`, [wanted]);
       for (const r of rows) names.set(r.id, r.full_name);
     }
+
+
 
     const gaps = await tx.query<{
       case_id: string; on_date: string; block: string; note: string | null;
@@ -91,26 +140,46 @@ export async function caseSchedules(session: PortalSession): Promise<CaseSchedul
       [GAP_WINDOW_DAYS],
     );
 
-    return cases.map((c) => ({
-      caseId: c.id,
-      care: c.care,
-      startsOn: c.starts_on,
-      hoursPerWeek: c.hours_per_week,
-      pattern: c.schedule ?? [],
-      primary: c.primary_provider_id ? names.get(c.primary_provider_id) ?? null : null,
-      alternates: (c.alternate_provider_ids ?? [])
-        .map((id) => names.get(id))
-        .filter((n): n is string => Boolean(n)),
-      gaps: gaps
-        .filter((g) => g.case_id === c.id)
-        .map((g) => ({
-          onDate: g.on_date,
-          block: g.block,
-          note: g.note,
-          coveredBy: g.covered_by,
-        })),
-    }));
+    return { cases, names: [...names], gaps, wanted };
   });
+
+  if (Array.isArray(rows) || rows.cases.length === 0) return [];
+  const { cases, gaps, wanted } = rows;
+  const names = new Map(rows.names);
+
+  const eligible = await eligibleProviderIds(wanted, now);
+  const nameIfAllowed = (id: string | null): string | null =>
+    (id && eligible.has(id) ? names.get(id) ?? null : null);
+
+  return cases.map((c) => ({
+    caseId: c.id,
+    care: c.care,
+    startsOn: c.starts_on,
+    hoursPerWeek: c.hours_per_week,
+    pattern: c.schedule ?? [],
+    primary: nameIfAllowed(c.primary_provider_id),
+    primaryWithheld: Boolean(c.primary_provider_id)
+      && !eligible.has(c.primary_provider_id!),
+    alternates: (c.alternate_provider_ids ?? [])
+      .map((id) => nameIfAllowed(id))
+      .filter((n): n is string => Boolean(n)),
+    alternatesWithheld: (c.alternate_provider_ids ?? [])
+      .filter((id) => !eligible.has(id)).length,
+    gaps: gaps
+      .filter((g) => g.case_id === c.id)
+      .map((g) => ({
+        onDate: g.on_date,
+        block: g.block,
+        note: g.note,
+        /*
+         * The third place this screen names a provider, and it needed the gate as much
+         * as the other two: "{coveredBy} is covering" on a specific date is the most
+         * load-bearing sentence here, because a household reads it and stops arranging
+         * anything else for that shift.
+         */
+        coveredBy: nameIfAllowed(g.resolved_provider_id),
+      })),
+  }));
 }
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;

@@ -87,6 +87,67 @@ function availability(
   ).eligible;
 }
 
+/**
+ * Which of these providers a household may be shown by name, right now.
+ *
+ * WHY THIS IS EXPORTED, AND WHAT WAS HAPPENING WITHOUT IT. The bench re-checks
+ * eligibility on every render because a shortlist published on Monday can hold a
+ * provider whose clearance lapses on Tuesday. `lib/schedule.ts` imported none of this
+ * machinery at all: it read `cases.primary_provider_id` and `alternate_provider_ids`,
+ * looked the names up, and `/portal/schedule` printed them — "X is the person you will
+ * usually see", "Y have agreed to cover". So the one screen a household reads on the
+ * morning of a shift named a provider whose required credential expired the day before,
+ * while the shortlist two clicks away had already stopped offering them.
+ *
+ * The credential read is elevated, as it is for the bench: a household cannot read
+ * `credentials` and must not learn WHICH credential is the problem. Only the boolean
+ * crosses back. The caller says "temporarily unavailable" and no more — naming the
+ * credential would tell a household something about a provider that is the registry's
+ * business and not theirs.
+ */
+export async function eligibleProviderIds(
+  providerIds: string[],
+  now = new Date(),
+): Promise<Set<string>> {
+  const wanted = [...new Set(providerIds)].filter(Boolean);
+  if (wanted.length === 0) return new Set();
+
+  const rows = await forEligibilityCheck((op) => op.query<{
+    id: string; type: string; transports: boolean; status: string;
+  }>(
+    `SELECT id, type::text AS type, transports, status::text AS status
+       FROM providers
+      WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`,
+    [wanted],
+  ));
+  const creds = await forEligibilityCheck((op) => op.query<CredRow>(
+    `SELECT provider_id, type::text AS type, expires_on::text
+       FROM credentials
+      WHERE deleted_at IS NULL AND provider_id = ANY($1::uuid[])`,
+    [wanted],
+  ));
+
+  const out = new Set<string>();
+  for (const p of rows) {
+    const mine = creds
+      .filter((c) => c.provider_id === p.id)
+      .map((c) => ({ type: c.type as CredentialType, expiresOn: c.expires_on }));
+    /*
+     * The real `transports` and the real `status`, not the hardcoded pair the bench
+     * check still passes. `requiredFor()` adds auto insurance and a driving licence
+     * when a provider transports clients, so `transports: false` waves through somebody
+     * who drives a household's parent with neither on file.
+     */
+    const ok = eligibility(
+      { type: p.type as never, transports: p.transports, status: p.status as never },
+      mine,
+      now,
+    ).eligible;
+    if (ok) out.add(p.id);
+  }
+  return out;
+}
+
 export async function currentBenches(
   session: PortalSession,
   now = new Date(),

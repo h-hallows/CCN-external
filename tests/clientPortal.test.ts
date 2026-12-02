@@ -20,6 +20,7 @@ import type { DbHandle } from '@h-hallows/core/db';
 import { seededDb } from '@h-hallows/core/testing';
 import { caseProfiles, saveCaseProfile, PROFILE_MAX } from '@/lib/caseProfile';
 import { caseSchedules, byDay } from '@/lib/schedule';
+import { eligibleProviderIds } from '@/lib/portal';
 import { caseDocuments, filedDocuments } from '@/lib/documents';
 import { feedbackSubject, saveFeedback } from '@/lib/feedback';
 import { householdRequests, REQUEST_STATUS } from '@/lib/request';
@@ -184,21 +185,229 @@ describe('the schedule shows the pattern and the gaps, and allocates nothing', (
     expect(byDay(schedule!.pattern).get('Thu')).toBeUndefined();
   });
 
-  it('names the regular and the named alternates', async () => {
+  it('names the regular', async () => {
     const [schedule] = await caseSchedules(ours);
     expect(schedule!.primary).toBe('Imelda Santoyo');
-    expect(schedule!.alternates).toEqual(['Grace Okonkwo']);
+    expect(schedule!.primaryWithheld).toBe(false);
+  });
+
+  /*
+   * THIS TEST USED TO ASSERT THE DEFECT. It read
+   * `expect(schedule!.alternates).toEqual(['Grace Okonkwo'])` — and Grace Okonkwo's TB
+   * clearance, in the seed, expired on 30 November 2026. From 1 December the screen was
+   * naming to a household an alternate who may not be referred to them, and the test
+   * said that was correct.
+   *
+   * The seed is not wrong; a roster with one lapsed clearance in it is exactly what a
+   * registry looks like. What was wrong is that `lib/schedule.ts` never asked. So the
+   * assertion is inverted, and the reason is read from the credential rather than
+   * hard-coded, which keeps it honest if somebody later moves that date.
+   */
+  it('does not name an alternate whose seeded clearance has lapsed', async () => {
+    const [cred] = await db.query<{ expires_on: string }>(
+      `SELECT expires_on::text FROM credentials
+        WHERE provider_id = $1 AND type = 'tb_clearance' AND deleted_at IS NULL`,
+      [alternateId]);
+    const lapsed = cred!.expires_on
+      < new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+    const [schedule] = await caseSchedules(ours);
+    if (lapsed) {
+      expect(schedule!.alternates).not.toContain('Grace Okonkwo');
+      expect(schedule!.alternatesWithheld).toBeGreaterThan(0);
+    } else {
+      expect(schedule!.alternates).toContain('Grace Okonkwo');
+    }
   });
 
   it('shows the gaps in the next thirty days and not beyond', async () => {
     const [schedule] = await caseSchedules(ours);
     expect(schedule!.gaps).toHaveLength(2);
-    expect(schedule!.gaps.some((g) => g.coveredBy === 'Grace Okonkwo')).toBe(true);
     expect(schedule!.gaps.some((g) => g.coveredBy === null)).toBe(true);
+    /*
+     * "{coveredBy} is covering" on a named date is the most load-bearing sentence on
+     * this screen — a household reads it and stops arranging anything else for that
+     * shift. It took the same gate as the other two places a provider is named, and
+     * this assertion used to require the seed's lapsed alternate to appear here.
+     */
+    for (const gap of schedule!.gaps) {
+      expect(gap.coveredBy, 'a gap names somebody who may not be referred today')
+        .not.toBe('Grace Okonkwo');
+    }
   });
 
   it('shows another household nothing at all', async () => {
     expect(await caseSchedules(theirs)).toEqual([]);
+  });
+
+  /*
+   * THE SCREEN A FAMILY READS ON THE MORNING OF A SHIFT NAMED SOMEBODY WHO MAY NOT BE
+   * REFERRED TO THEM.
+   *
+   * lib/schedule.ts imported no eligibility machinery at all. It read
+   * `primary_provider_id`, resolved the name and printed it — "X is the person you will
+   * usually see" — so a provider whose required credential expired on Tuesday was still
+   * the household's named regular on Wednesday, while the shortlist two clicks away had
+   * already stopped offering them because it re-checks on every render.
+   *
+   * These drive the real expiry rather than a flag: a credential the matrix in
+   * @h-hallows/core requires for this provider's type is moved into the past and put
+   * back afterwards, so the test says what a lapse does rather than what some boolean
+   * does.
+   */
+  async function expireARequiredCredential(providerId: string): Promise<() => Promise<void>> {
+    const [cred] = await db.query<{ id: string; expires_on: string | null }>(
+      `SELECT id, expires_on::text FROM credentials
+        WHERE provider_id = $1 AND deleted_at IS NULL AND expires_on IS NOT NULL
+        ORDER BY expires_on LIMIT 1`, [providerId]);
+    if (!cred) throw new Error('fixture: the primary holds no expiring credential');
+    /*
+     * Thirty days, not one. `current_date` is the server's and nothing sets a
+     * connection TimeZone, so at 06:00 UTC it is still yesterday in Los Angeles —
+     * `current_date - 1` is TODAY in California and `credStatus` rightly calls that
+     * critical rather than expired. The first version of this fixture used one day and
+     * the test failed for that reason alone, which is the third time a date in this
+     * repository has been read in the wrong zone.
+     */
+    await db.query(
+      `UPDATE credentials SET expires_on = current_date - 30 WHERE id = $1`, [cred.id]);
+    return async () => {
+      await db.query(`UPDATE credentials SET expires_on = $2 WHERE id = $1`,
+        [cred.id, cred.expires_on]);
+    };
+  }
+
+  it('does not name a regular whose clearance has lapsed', async () => {
+    const restore = await expireARequiredCredential(primaryId);
+    try {
+      const [schedule] = await caseSchedules(ours);
+      expect(
+        schedule!.primary,
+        'the schedule still names a provider who may not be referred today',
+      ).toBeNull();
+      expect(schedule!.primaryWithheld, 'the screen cannot tell this from "nobody assigned"')
+        .toBe(true);
+    } finally {
+      await restore();
+    }
+  });
+
+  it('and names them again once it is back in date', async () => {
+    // The positive control. Without it the rule above is satisfied by a schedule that
+    // never names anybody, which is the shape this file keeps finding elsewhere.
+    const [schedule] = await caseSchedules(ours);
+    expect(schedule!.primary).toBe('Imelda Santoyo');
+    expect(schedule!.primaryWithheld).toBe(false);
+  });
+
+  it('says nothing about which credential, or that there is one', async () => {
+    const restore = await expireARequiredCredential(primaryId);
+    try {
+      const [schedule] = await caseSchedules(ours);
+      /*
+       * THE REASON, NOT THE NAME — and the difference is worth writing down.
+       *
+       * The structured fields must not name a withheld provider, and they are asserted
+       * above. What may not appear anywhere is WHY: a household has no business being
+       * told which credential of which provider has lapsed, and the provider has every
+       * interest in it not being broadcast to people they might work for.
+       *
+       * An operator's free-text gap note is deliberately out of scope. The seed's own
+       * note reads "Imelda is away that morning", so a withheld provider's name can
+       * still reach the household through prose a person wrote for them to read.
+       * Redacting that is a different decision from this one — it would mean rewriting
+       * an operator's words — and it belongs in the console, where the note is written.
+       */
+      const structured = JSON.stringify({
+        primary: schedule!.primary,
+        alternates: schedule!.alternates,
+        coveredBy: schedule!.gaps.map((g) => g.coveredBy),
+      });
+      expect(structured).not.toContain('Imelda');
+      const said = JSON.stringify(schedule).toLowerCase();
+      for (const leak of ['credential', 'expire', 'licence', 'license', 'clearance']) {
+        expect(said.includes(leak), `the withheld schedule says why: "${leak}"`).toBe(false);
+      }
+    } finally {
+      await restore();
+    }
+  });
+
+  it('drops a lapsed alternate from the list and counts it as withheld', async () => {
+    const restore = await expireARequiredCredential(alternateId);
+    try {
+      const [schedule] = await caseSchedules(ours);
+      expect(schedule!.alternates).not.toContain('Grace Okonkwo');
+      expect(schedule!.alternatesWithheld).toBeGreaterThan(0);
+    } finally {
+      await restore();
+    }
+  });
+});
+
+/**
+ * THE TWO FACTS THE ELIGIBILITY CHECK USED TO MAKE UP.
+ *
+ * `lib/portal.ts` called core's `eligibility()` with `{ transports: false, status:
+ * 'active' }` hardcoded, whatever the provider actually was.
+ *
+ *  - `requiredFor()` adds auto insurance and a driving licence when a provider
+ *    transports clients. With `transports: false` a provider who drives a household's
+ *    parent with neither on file passed the check, and `lib/request.ts` uses the same
+ *    call, so the household could ask for them too.
+ *  - `status: 'active'` meant the only thing keeping a `do_not_refer` provider off a
+ *    bench was `p.status = 'active'` inside the view — while the comment above the
+ *    function said the view was "a safety net for the EXPIRED case only" and that the
+ *    TypeScript check "is the check that is actually correct". Both false for status.
+ *
+ * Nothing caught either, because every seeded provider is `transports=false` and
+ * `active`, so the hardcoded pair and the real pair agree on all of them. These two
+ * build the providers the seed does not have.
+ */
+describe('eligibility reads the provider, rather than assuming one', () => {
+  it('excludes a provider who transports clients and has no insurance on file', async () => {
+    const p = await one<{ id: string }>(
+      `INSERT INTO providers (full_name, type, status, transports)
+       VALUES ('W7 driver', 'CNA', 'active', true) RETURNING id`);
+    for (const type of ['cna_cert', 'tb_clearance', 'cpr_bls', 'live_scan']) {
+      await db.query(
+        `INSERT INTO credentials (provider_id, type, verified_on, verified_by, verification_source, expires_on)
+         VALUES ($1, $2::credential_type, current_date, 'W7 fixture', 'issuing_body',
+                 current_date + 400)`,
+        [p.id, type]);
+    }
+    // Everything their type needs, and nothing driving needs.
+    expect(
+      (await eligibleProviderIds([p.id])).has(p.id),
+      'a provider who drives clients passes with no auto insurance and no licence',
+    ).toBe(false);
+
+    await db.query(
+      `INSERT INTO credentials (provider_id, type, verified_on, verified_by, verification_source, expires_on)
+       VALUES ($1, 'auto_insurance', current_date, 'W7 fixture', 'issuing_body',
+               current_date + 400),
+              ($1, 'drivers_license', current_date, 'W7 fixture', 'issuing_body',
+               current_date + 400)`, [p.id]);
+    expect(
+      (await eligibleProviderIds([p.id])).has(p.id),
+      'and is still excluded once the driving credentials are on file',
+    ).toBe(true);
+  });
+
+  it('excludes a provider the registry has marked do not refer', async () => {
+    const p = await one<{ id: string }>(
+      `INSERT INTO providers (full_name, type, status, transports)
+       VALUES ('W7 barred', 'CNA', 'do_not_refer', false) RETURNING id`);
+    for (const type of ['cna_cert', 'tb_clearance', 'cpr_bls', 'live_scan']) {
+      await db.query(
+        `INSERT INTO credentials (provider_id, type, verified_on, verified_by, verification_source, expires_on)
+         VALUES ($1, $2::credential_type, current_date, 'W7 fixture', 'issuing_body',
+                 current_date + 400)`,
+        [p.id, type]);
+    }
+    expect(
+      (await eligibleProviderIds([p.id])).has(p.id),
+      'every credential is in date, and the registry has said do not refer',
+    ).toBe(false);
   });
 });
 
