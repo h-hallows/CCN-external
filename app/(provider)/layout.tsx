@@ -5,6 +5,7 @@ import { getPortalSession, portalHome } from '@/lib/session';
 import { databaseAvailable } from '@/lib/availability';
 import { Unavailable } from '@/components/Unavailable';
 import { Main, SkipLink, Wrap } from '@/components/layout';
+import { PortalContact } from '@/components/PortalContact';
 import { signOut } from '@/app/signOut';
 import { DISPLAY_NAME } from '@/lib/brand';
 
@@ -59,6 +60,7 @@ export default async function ProviderLayout({ children }: { children: React.Rea
                 </Link>
               ))}
             </nav>
+            <PortalContact />
             <span className="label" style={{ marginLeft: 'auto' }}>{session.displayName}</span>
             <form action={signOut}>
               <button

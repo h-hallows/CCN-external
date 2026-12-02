@@ -5,6 +5,7 @@ import { getPortalSession, portalHome } from '@/lib/session';
 import { databaseAvailable } from '@/lib/availability';
 import { Unavailable } from '@/components/Unavailable';
 import { Main, SkipLink, Wrap } from '@/components/layout';
+import { PortalContact } from '@/components/PortalContact';
 import { signOut } from '@/app/signOut';
 import { DISPLAY_NAME } from '@/lib/brand';
 
@@ -43,6 +44,7 @@ export default async function PartnerLayout({ children }: { children: React.Reac
             <nav style={{ display: 'flex', gap: '1.1rem', fontSize: 'var(--step--1)' }}>
               <Link href="/refer" style={{ color: 'var(--ink-2)' }}>Refer a patient</Link>
             </nav>
+            <PortalContact />
             <span className="label" style={{ marginLeft: 'auto' }}>{session.displayName}</span>
             <form action={signOut}>
               <button

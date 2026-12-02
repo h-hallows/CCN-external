@@ -98,3 +98,58 @@ describe('nothing decides a landing by hand any more', () => {
     });
   }
 });
+
+/**
+ * How to reach a person, on a signed-in surface.
+ *
+ * Neither `app/(client)/**` nor `app/(provider)/**` referenced `contactLine`, `telHref`,
+ * `PHONE` or `contactResolved` — not once — while the copy on those surfaces leans on
+ * them throughout: "Ask us for other options, or ask us to call", "we will call you
+ * rather than leave you to find out on the day". The marketing layout carries a phone
+ * action in its header; the three signed-in surfaces carried none, so a household reading
+ * "ask us to call" had nothing on the page to ask with.
+ */
+describe('the contact line reaches every surface, not just marketing', () => {
+  const LAYOUTS = [
+    'app/(client)/layout.tsx',
+    'app/(provider)/layout.tsx',
+    'app/(partner)/layout.tsx',
+  ];
+
+  it.each(LAYOUTS)('%s renders it', (file) => {
+    const src = readFileSync(join(ROOT, file), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+    expect(src, `${file} has no contact line`).toContain('<PortalContact />');
+  });
+
+  it('uses the same token path as marketing, so one number lights all four', () => {
+    /*
+     * `contactResolved()` and `telHref()`, not `PHONE` directly. The marketing header
+     * records why those are two calls rather than one: the line goes on the page whether
+     * or not it is dialable, and a `tel:` built from a street address is a dead link.
+     *
+     * A component with its own idea of when a number is usable is how three surfaces end
+     * up disagreeing about whether there is one.
+     */
+    const src = readFileSync(join(ROOT, 'components/PortalContact.tsx'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(src).toContain('contactResolved()');
+    expect(src).toContain('telHref()');
+    expect(src).toContain('contactLine()');
+    expect(src, 'the component reads the raw environment rather than the token path')
+      .not.toMatch(/process\.env/);
+  });
+
+  it('renders nothing while no number exists, rather than a stand-in', () => {
+    /*
+     * The deliberate half. A household given a number that does not ring is worse off
+     * than one given none: they will try it at the moment they need it. So the line
+     * appears on all four surfaces the day the operator supplies one, and until then the
+     * copy promising a call is a promise with no affordance — recorded in NEXT.md as an
+     * operator blocker rather than papered over with a placeholder.
+     */
+    const src = readFileSync(join(ROOT, 'components/PortalContact.tsx'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(src).toMatch(/if \(!contactResolved\(\)\) return null;/);
+  });
+});
