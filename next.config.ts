@@ -38,7 +38,19 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
-      ...['/portal/:path*', '/pro/:path*', '/partner/:path*', '/invite/:path*'].map((source) => ({
+      /*
+       * `/portal-file/:path*` WAS MISSING, and it is the route that hands out the
+       * documents.
+       *
+       * The four here are the screens. `/portal-file/[documentId]` is the bytes — a
+       * household's shared agreement, a provider's filed paperwork — and it matched
+       * none of these patterns, so it carried no `X-Robots-Tag` at all. It sets
+       * `no-store` in its own handler, which is why the omission was invisible, and
+       * `robots.txt` catches it only because `Disallow: /portal` happens to be a prefix
+       * match on `/portal-file`. Two accidents in a row is not a control.
+       */
+      ...['/portal/:path*', '/pro/:path*', '/partner/:path*', '/invite/:path*',
+        '/portal-file/:path*'].map((source) => ({
         source,
         headers: [
           { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },

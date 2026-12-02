@@ -18,7 +18,13 @@ import {
 } from './importGraph';
 import type { DbHandle } from '@h-hallows/core/db';
 import { seededDb } from '@h-hallows/core/testing';
-import { ASSIGNMENT_LOG_INSERT, feeBasisOf } from '@h-hallows/core/domain';
+import {
+  ASSIGNMENT_LOG_INSERT, STATUTORY_VERSIONS, feeBasisOf,
+} from '@h-hallows/core/domain';
+import {
+  COMPLAINT_CONTACTS_DOCUMENT, NURSES_REGISTRY_DISCLOSURE, ORAL_DISCLOSURE,
+  WRITTEN_STATEMENT,
+} from '@/content/statutory';
 import { caseProfiles, saveCaseProfile, PROFILE_MAX } from '@/lib/caseProfile';
 import { caseSchedules, byDay } from '@/lib/schedule';
 import { eligibleProviderIds } from '@/lib/portal';
@@ -150,10 +156,14 @@ beforeAll(async () => {
    */
   const disclosure = await one<{ id: string }>(
     `INSERT INTO disclosures (case_id, timeline_id, disclosed_to, disclosed_by, method,
-                              written_due_on, for_provider_id)
+                              written_due_on, for_provider_id, statutory_versions)
      VALUES ($1, $2, 'W7 decision maker', 'operator', 'phone',
-             (now() AT TIME ZONE 'America/Los_Angeles')::date + 3, $3)
-     RETURNING id`, [caseId, timeline.id, primaryId]);
+             (now() AT TIME ZONE 'America/Los_Angeles')::date + 3, $3, $4::jsonb)
+     RETURNING id`,
+    // `statutory_versions`: which wording each of the four texts was at this moment.
+    // Core 0038 — one `statutory_version` answered for four documents, and three of four
+    // labels on the household's own compliance screen were wrong whenever they diverged.
+    [caseId, timeline.id, primaryId, JSON.stringify(STATUTORY_VERSIONS)]);
   referralId = await db.transaction(async (tx) => {
     const [ref] = await tx.query<{ id: string }>(
       `INSERT INTO referrals (case_id, provider_id, disclosure_id, referred_by)
@@ -806,5 +816,98 @@ describe('§ 1812.5095(f) — the type size travels with the document', () => {
         `${other.citation} carries a minimum type size the statute does not set`,
       ).toBeNull();
     }
+  });
+});
+
+/**
+ * Each document reports its own version. Core 0038.
+ *
+ * `disclosures.statutory_version` is one column and the screen renders four documents
+ * from each row, printing "{citation} · version {version}" under every one. The four
+ * texts carry independent versions and they differ today — the two reproduced statutes
+ * are at '1' and the two counsel drafts at '0' — so three of four labels were wrong, on
+ * the screen whose whole purpose is a compliance record the household can check.
+ */
+describe('which wording each document was', () => {
+  it('reports each document at its own version, not the row\'s', async () => {
+    const [docs] = await caseDocuments(ours);
+    expect(docs, 'the fixture produced no documents').toBeTruthy();
+
+    const EXPECTED: Record<string, string> = {
+      '-oral': ORAL_DISCLOSURE.VERSION,
+      '-written': WRITTEN_STATEMENT.VERSION,
+      '-nurses-registry': NURSES_REGISTRY_DISCLOSURE.VERSION,
+      '-complaints': COMPLAINT_CONTACTS_DOCUMENT.VERSION,
+    };
+    for (const [suffix, version] of Object.entries(EXPECTED)) {
+      const d = docs!.documents.find((x) => x.key.endsWith(suffix));
+      expect(d, `no document with key ending ${suffix}`).toBeTruthy();
+      expect(d!.version, `${d!.label} reports the wrong version`).toBe(version);
+    }
+  });
+
+  it('reports versions that are not all the same, so this is not passing by accident', async () => {
+    /*
+     * The defect was invisible while every text was at the same version. It is only
+     * detectable because the drafts and the statutes diverge today — and if they ever
+     * converge, this test says so rather than quietly becoming vacuous.
+     */
+    const [docs] = await caseDocuments(ours);
+    const versions = new Set(docs!.documents.map((d) => d.version));
+    expect(
+      versions.size,
+      'every statutory text is at the same version, so one column and four would agree '
+      + 'and the test above proves nothing — give it a divergent fixture',
+    ).toBeGreaterThan(1);
+  });
+
+  it('prefers what the row recorded over what the text says now', async () => {
+    /*
+     * THE POINT OF THE COLUMN, and it needs a version that differs from the current
+     * one to show at all.
+     *
+     * The first version of this compared the portal's answer with the row's recorded
+     * value while both were '1' — so the fallback to the text's own constant produced
+     * the same number and a sabotage that ignored the recorded map entirely left the
+     * test green.
+     *
+     * The scenario is a text bumped after a disclosure was given. What the household
+     * received does not change because counsel approved new wording afterwards, and
+     * 0038 holds that immutably from the insert.
+     */
+    const [h] = await db.query<{ id: string }>(
+      `INSERT INTO households (display_name, dm_name, cr_area, status, physician_name)
+       VALUES ('W7 superseded wording', 'Superseded DM', 'brentwood', 'active',
+               'Dr W7 Fixture')
+       RETURNING id`);
+    const [k] = await db.query<{ id: string }>(
+      `INSERT INTO cases (household_id, status, care, urgency)
+       VALUES ($1, 'referred', 'companion', 'routine') RETURNING id`, [h!.id]);
+    const [tl] = await db.query<{ id: string }>(
+      `INSERT INTO timeline_entries (case_id, type, author, body, provider_id)
+       VALUES ($1, 'disclosure', 'operator', 'older wording', $2) RETURNING id`,
+      [k!.id, alternateId]);
+    // Recorded at a version nothing is at now. `-older` is not a valid version anywhere,
+    // which is the point: only the row can be the source of it.
+    await db.query(
+      `INSERT INTO disclosures (case_id, timeline_id, disclosed_to, disclosed_by, method,
+                                written_due_on, for_provider_id, statutory_versions)
+       VALUES ($1, $2, 'Superseded DM', 'operator', 'phone',
+               (now() AT TIME ZONE 'America/Los_Angeles')::date + 3, $3,
+               '{"oral":"0-older","written":"0-older"}'::jsonb)`,
+      [k!.id, tl!.id, alternateId]);
+
+    const theirs = await makeHousehold('w7-superseded@example.com', h!.id);
+    const docs = await caseDocuments(theirs);
+    const forCase = docs.find((d) => d.caseId === k!.id);
+    expect(forCase, 'the superseded-wording case produced no documents').toBeTruthy();
+
+    const oral = forCase!.documents.find((x) => x.key.endsWith('-oral'))!;
+    const written = forCase!.documents.find((x) => x.key.endsWith('-written'))!;
+    expect(oral.version, 'the portal reported the current version, not the recorded one')
+      .toBe('0-older');
+    expect(written.version).toBe('0-older');
+    // And the current constants are something else, or this proves nothing.
+    expect(ORAL_DISCLOSURE.VERSION).not.toBe('0-older');
   });
 });

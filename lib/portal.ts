@@ -303,12 +303,38 @@ export async function benchProvider(
     const found = bench.providers.find((p) => p.providerId === providerId);
     if (!found) continue;
 
-    // Same reasoning: the household cannot read `credentials`, so the facts it is
-    // entitled to see are selected here and filtered before they cross.
+    /*
+     * Same reasoning: the household cannot read `credentials`, so the facts it is
+     * entitled to see are selected here and filtered before they cross.
+     *
+     * AND ONLY THE ONES STILL IN DATE. This query had no expiry filter, and the
+     * profile page renders each row as "Registered nurse licence — confirmed
+     * {date}", followed by "re-checked as it comes up for renewal". For a lapsed
+     * licence that is an affirmative statement that a dead credential is current, on a
+     * page a household reads before deciding who comes into the house —
+     * § 1812.533(b)(1) prohibits publishing false or misleading information, and this
+     * is the clearest form of it in the product.
+     *
+     * The page still renders for an ineligible provider: only the rate and the request
+     * form are gated, which is right, because a household that was shown somebody is
+     * owed an explanation of where they went rather than a 404.
+     *
+     * OMITTED, NOT RELABELLED. A lapsed credential simply does not appear. Saying
+     * "expired" would hand the household the reason, and the reason is withheld by the
+     * same rule the bench and the schedule follow: a household has no business being
+     * told which credential of which provider has lapsed, and the provider has every
+     * interest in it not being broadcast to the people they might work for.
+     *
+     * Expiry is California's, not the server's: `current_date` on a managed Postgres is
+     * UTC, so at six in the morning Pacific it is still yesterday and a clearance that
+     * lapsed overnight would read as live.
+     */
     const creds = await forEligibilityCheck((op) => op.query<{ type: string; verified_on: string }>(
       `SELECT type::text AS type, verified_on::text
          FROM credentials
         WHERE provider_id = $1 AND deleted_at IS NULL
+          AND (expires_on IS NULL
+               OR expires_on >= (now() AT TIME ZONE 'America/Los_Angeles')::date)
         ORDER BY type`,
       [providerId],
     ));

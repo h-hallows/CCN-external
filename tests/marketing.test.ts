@@ -186,6 +186,55 @@ describe('§ 11 — structured data claims nothing clinical', () => {
     }
     expect(config).toContain('noindex, nofollow, noarchive');
   });
+
+  it('noindexes every signed-in route group, read off the app directory', () => {
+    /*
+     * FROM THE TREE, NOT FROM A LIST. The test above names three groups and so could
+     * only ever check the three somebody remembered — `/portal-file`, the route that
+     * hands out a household's documents and a provider's filed paperwork, matched none
+     * of the patterns and carried no `X-Robots-Tag` at all. It sets `no-store` in its
+     * own handler, which is why the omission was invisible, and `robots.txt` catches it
+     * only because `Disallow: /portal` happens to be a prefix match on `/portal-file`.
+     *
+     * So the route segments are read off `app/` and each non-marketing one has to
+     * appear in the header matcher. A fifth signed-in group added next year fails here
+     * rather than being discovered by a crawler.
+     */
+    /*
+     * COMMENTS STRIPPED FIRST. The note above the header matcher in next.config.ts
+     * names `/portal-file/:path*` as the thing that was missing, and a scan over raw
+     * source finds the comment and passes — which is exactly what happened: deleting
+     * the route from the matcher left this test green on its own explanation. That is
+     * the eighth time this trap has been hit in this project.
+     */
+    const config = read(join(ROOT, 'next.config.ts'))
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    const dirs = (at: string) => readdirSync(join(ROOT, at), { withFileTypes: true })
+      .filter((e) => e.isDirectory()).map((e) => e.name);
+
+    /*
+     * The URL segments behind a session. A route group in parentheses is not a URL
+     * segment — its children are — and `(marketing)` is the one group whose children
+     * are deliberately indexable. `api` is excluded because its own handlers set their
+     * headers and nothing there is a page; `login` and `invite` are the doors, which
+     * have to be reachable.
+     */
+    const PUBLIC_TOP = new Set(['api', 'login']);
+    const segments = [
+      ...dirs('app/(client)'),
+      ...dirs('app/(provider)'),
+      ...dirs('app/(partner)'),
+      ...dirs('app').filter((d) => !d.startsWith('(') && !PUBLIC_TOP.has(d)),
+    ];
+    expect(segments, 'no signed-in segments found; this test is reading the wrong tree')
+      .toContain('portal-file');
+
+    const missing = segments.filter((seg) => !config.includes(`/${seg}/:path*`));
+    expect(
+      missing,
+      `signed-in route groups with no X-Robots-Tag: ${missing.join(', ')}`,
+    ).toEqual([]);
+  });
 });
 
 describe('W4 — robots, sitemap and the advertising record', () => {

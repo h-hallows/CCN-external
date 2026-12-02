@@ -14,7 +14,9 @@
  *
  * Alongside those, anything the operator has filed against the family or one of their
  * cases AND deliberately shared. Core migration 0015 holds the bytes; `filedDocuments`
- * below reads the index, and the file itself comes through `/portal/documents/[id]`.
+ * below reads the index, and the file itself comes through `/portal-file/[documentId]`
+ * — this said `/portal/documents/[id]`, a route that has never existed, which is the
+ * kind of reference a reader follows once and then stops trusting the comment.
  * Sharing is off by default — the registry's own file is not the family's to read — so
  * this screen shows what someone chose to show them, not everything that exists.
  *
@@ -28,6 +30,7 @@ import {
   WRITTEN_STATEMENT_MIN_POINT, COMPLAINT_CONTACTS_DOCUMENT,
   isDeliverable, type StatutoryText,
 } from '@/content/statutory';
+import type { StatutoryDocumentKey } from '@h-hallows/core/domain';
 import { asPortalUser } from './portalDb';
 import type { PortalSession } from './session';
 
@@ -82,6 +85,8 @@ interface DisclosureRow {
   nurse_disclosure_sent_on: string | null;
   complaint_contacts_sent_on: string | null;
   statutory_version: string;
+  /** Core 0038. Document key to the version in force when the disclosure was given. */
+  statutory_versions: Record<string, string> | null;
 }
 
 /*
@@ -112,6 +117,19 @@ interface DisclosureRow {
  * Showing a draft is a worse failure than showing nothing, because the reader has no
  * way to tell. So the body only crosses when it is deliverable, and the screen says
  * plainly what the position is when it is not.
+ */
+/**
+ * `version` is the document's OWN, not the row's.
+ *
+ * Every call passed `row.statutory_version` — one column, for four documents — and the
+ * screen prints "{citation} · version {version}" under each. The four texts carry
+ * independent versions and they differ today: the two reproduced statutes are at '1' and
+ * the two counsel drafts at '0'. So three of four labels were wrong, on the screen whose
+ * whole purpose is a compliance record the household can check.
+ *
+ * `versionOf` below reads the version actually recorded for that document in
+ * `disclosures.statutory_versions` (core 0038), falling back to the text's own constant
+ * for a row written before that column existed.
  */
 function doc(
   key: string,
@@ -147,11 +165,32 @@ export async function caseDocuments(session: PortalSession): Promise<CaseDocumen
     `SELECT d.id, d.case_id, c.care::text AS care, d.disclosed_at::text,
             d.written_due_on::text, d.written_sent_on::text,
             d.nurse_disclosure_required, d.nurse_disclosure_sent_on::text,
-            d.complaint_contacts_sent_on::text, d.statutory_version
+            d.complaint_contacts_sent_on::text, d.statutory_version,
+            d.statutory_versions
        FROM disclosures d
        JOIN cases c ON c.id = d.case_id
       ORDER BY d.disclosed_at DESC`,
   ));
+
+  /**
+   * The version recorded for one document on one disclosure.
+   *
+   * Three sources, in order: what the row recorded at the time (core 0038), then the
+   * text's own current version, then the row's single legacy `statutory_version`.
+   *
+   * The middle one matters for rows written before 0038 and is a deliberate choice over
+   * going straight to the legacy column: the legacy column holds 'v1' from a DEFAULT
+   * nobody set, so for an old row the text's own constant is the better of two guesses
+   * and is at least a version that exists. Neither is a record, which is what 0038 is
+   * for and why it does not backfill.
+   */
+  const versionOf = (
+    row: DisclosureRow, key: StatutoryDocumentKey, source: StatutoryText,
+  ): string => {
+    const recorded = row.statutory_versions?.[key];
+    if (typeof recorded === 'string' && recorded !== '') return recorded;
+    return source.VERSION || row.statutory_version;
+  };
 
   const byCase = new Map<string, CaseDocuments>();
   for (const row of rows) {
@@ -166,7 +205,7 @@ export async function caseDocuments(session: PortalSession): Promise<CaseDocumen
       ORAL_DISCLOSURE,
       'delivered',
       row.disclosed_at.slice(0, 10),
-      row.statutory_version,
+      versionOf(row, 'oral', ORAL_DISCLOSURE),
     ));
 
     entry.documents.push(doc(
@@ -177,7 +216,7 @@ export async function caseDocuments(session: PortalSession): Promise<CaseDocumen
       WRITTEN_STATEMENT,
       row.written_sent_on ? 'delivered' : 'due',
       row.written_sent_on ?? row.written_due_on,
-      row.statutory_version,
+      versionOf(row, 'written', WRITTEN_STATEMENT),
     ));
 
     if (row.nurse_disclosure_required) {
@@ -189,7 +228,7 @@ export async function caseDocuments(session: PortalSession): Promise<CaseDocumen
         NURSES_REGISTRY_DISCLOSURE,
         row.nurse_disclosure_sent_on ? 'delivered' : 'due',
         row.nurse_disclosure_sent_on,
-        row.statutory_version,
+        versionOf(row, 'nurses_registry', NURSES_REGISTRY_DISCLOSURE),
       ));
 
       entry.documents.push(doc(
@@ -200,7 +239,7 @@ export async function caseDocuments(session: PortalSession): Promise<CaseDocumen
         COMPLAINT_CONTACTS_DOCUMENT,
         row.complaint_contacts_sent_on ? 'delivered' : 'due',
         row.complaint_contacts_sent_on,
-        row.statutory_version,
+        versionOf(row, 'complaints', COMPLAINT_CONTACTS_DOCUMENT),
       ));
     }
 

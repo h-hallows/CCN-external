@@ -19,6 +19,7 @@ import {
   REFERRAL_AGENCY_LINE, WRITTEN_STATEMENT, WRITTEN_STATEMENT_MIN_POINT,
 } from '@/content/statutory';
 import { contactLine, LEGAL_NAME, legalNameResolved } from '@/lib/brand';
+import { STATUTORY_VERSIONS } from '@h-hallows/core/domain';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -359,6 +360,45 @@ describe('the statutory texts, by what is actually checkable', () => {
       expect(draft.status, `${draft.citation} is no longer a draft — has counsel signed it off?`)
         .toBe('draft');
       expect(isDeliverable(draft)).toBe(false);
+    }
+  });
+});
+
+/**
+ * The version numbers in core and the texts here must agree.
+ *
+ * `STATUTORY_VERSIONS` lives in `@h-hallows/core/domain` because
+ * `disclosures.statutory_versions` is written by the CONSOLE, inside the referral
+ * transaction, and the console has no copy of these texts. The texts are content and
+ * belong here; the numbers are a fact about the compliance record and belong where both
+ * applications read it from.
+ *
+ * Two copies of a number is one number too many unless something compares them. Bumping
+ * a text means bumping both, and this says so by name.
+ */
+describe('the statutory version map agrees with the texts', () => {
+  it.each([
+    ['oral', () => ORAL_DISCLOSURE],
+    ['written', () => WRITTEN_STATEMENT],
+    ['nurses_registry', () => NURSES_REGISTRY_DISCLOSURE],
+    ['provider_notice', () => PROVIDER_NOTICE],
+  ] as const)('%s', (key, source) => {
+    expect(
+      STATUTORY_VERSIONS[key as keyof typeof STATUTORY_VERSIONS],
+      `core's STATUTORY_VERSIONS.${key} and this text's own VERSION have diverged — `
+      + 'bumping a statutory text means bumping both',
+    ).toBe(source().VERSION);
+  });
+
+  it('names every text the portal renders', () => {
+    // A key missing from the map means `versionOf` silently falls through to the text's
+    // own constant, which is the fallback for rows written before core 0038 and not a
+    // thing to reach by omission.
+    for (const key of ['oral', 'written', 'nurses_registry', 'complaints']) {
+      expect(
+        STATUTORY_VERSIONS[key as keyof typeof STATUTORY_VERSIONS],
+        `no version in core for the ${key} document`,
+      ).toBeTruthy();
     }
   });
 });

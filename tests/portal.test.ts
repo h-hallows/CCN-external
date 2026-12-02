@@ -332,3 +332,97 @@ describe('the portal reads through its own role, not the owner\'s', () => {
     expect(dead, `${dead.join(', ')} no longer calls getDb()`).toEqual([]);
   });
 });
+
+/**
+ * § 1812.533(b)(1) — the profile made a currency claim about a dead credential.
+ *
+ * `benchProvider` read `type, verified_on` from `credentials` with no expiry filter, and
+ * the profile page renders each row as "Registered nurse licence — confirmed {date}"
+ * followed by "re-checked as it comes up for renewal". For a lapsed licence that is an
+ * affirmative statement that a dead credential is current, on the page a household reads
+ * before deciding who comes into the house. § 1812.533(b)(1) prohibits publishing false
+ * or misleading information.
+ *
+ * The page still renders for an ineligible provider, which is right: a household that
+ * was shown somebody is owed an explanation of where they went rather than a 404.
+ */
+describe('what the profile says it has verified', () => {
+  it('lists a credential that is still in date', async () => {
+    const p = await benchProvider(ours, eligibleId);
+    expect(p, 'the fixture provider is not on this bench').toBeTruthy();
+    expect(p!.verified.length, 'nothing verified at all, so the next test proves nothing')
+      .toBeGreaterThan(0);
+    for (const v of p!.verified) {
+      expect(v.verifiedOn, `${v.label} has no confirmation date`).toBeTruthy();
+    }
+  });
+
+  it('omits one that has lapsed, rather than relabelling it', async () => {
+    /*
+     * Built on this fixture's own provider so the assertion is a delta rather than a
+     * count: expire one required credential, and exactly that label leaves the list.
+     *
+     * Omitted and not relabelled. "Expired" would hand the household the reason, and
+     * the reason is withheld by the same rule the bench and the schedule follow.
+     */
+    const before = (await benchProvider(ours, eligibleId))!.verified.map((v) => v.label);
+    const [cred] = await db.query<{ id: string; type: string }>(
+      `SELECT id, type::text AS type FROM credentials
+        WHERE provider_id = $1 AND deleted_at IS NULL
+          AND type = ANY(required_credentials(
+            (SELECT type FROM providers WHERE id = $1),
+            (SELECT transports FROM providers WHERE id = $1)))
+        ORDER BY type LIMIT 1`, [eligibleId]);
+    expect(cred, 'the provider has no required credential to expire').toBeTruthy();
+
+    const [was] = await db.query<{ expires_on: string | null }>(
+      `SELECT expires_on::text FROM credentials WHERE id = $1`, [cred!.id]);
+    try {
+      await db.query(
+        `UPDATE credentials
+            SET expires_on = (now() AT TIME ZONE 'America/Los_Angeles')::date - 1
+          WHERE id = $1`, [cred!.id]);
+
+      const after = (await benchProvider(ours, eligibleId))!.verified;
+      const labels = after.map((v) => v.label);
+      expect(labels.length, 'the lapsed credential is still listed')
+        .toBe(before.length - 1);
+
+      // And no word of why. The whole payload, not just the list.
+      const serialised = JSON.stringify(after).toLowerCase();
+      for (const leak of ['expired', 'lapsed', 'missing', 'renew', 'out of date']) {
+        expect(serialised, `the profile leaks "${leak}"`).not.toContain(leak);
+      }
+    } finally {
+      await db.query(`UPDATE credentials SET expires_on = $2::date WHERE id = $1`,
+        [cred!.id, was!.expires_on]);
+    }
+  });
+
+  it('keeps a non-expiring credential, which is not the same as a lapsed one', async () => {
+    /*
+     * `credStatus` calls a null expiry 'none', not 'expired'. Dropping such a row would
+     * be the filter over-reaching in the other direction.
+     *
+     * `tb_clearance` and not `live_scan`: SHOWN_TO_HOUSEHOLD deliberately excludes the
+     * Live Scan, because counsel question 13 and FCRA are open on whether a background
+     * check result may be surfaced to a household at all. A test using it would have
+     * been asserting the wrong list.
+     */
+    const [cred] = await db.query<{ id: string }>(
+      `SELECT id FROM credentials
+        WHERE provider_id = $1 AND deleted_at IS NULL AND type = 'tb_clearance'`,
+      [eligibleId]);
+    const [was] = await db.query<{ expires_on: string | null }>(
+      `SELECT expires_on::text FROM credentials WHERE id = $1`, [cred!.id]);
+    try {
+      await db.query(`UPDATE credentials SET expires_on = NULL WHERE id = $1`, [cred!.id]);
+      const labels = (await benchProvider(ours, eligibleId))!.verified.map((v) => v.label);
+      expect(labels, 'a credential with no renewal date was dropped as if lapsed')
+        .toContain('Tuberculosis clearance');
+    } finally {
+      await db.query(`UPDATE credentials SET expires_on = $2::date WHERE id = $1`,
+        [cred!.id, was!.expires_on]);
+    }
+  });
+});
