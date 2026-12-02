@@ -113,8 +113,17 @@ export function HouseholdProfile({
 
   return (
     <div style={{ maxWidth: 'var(--measure)' }}>
+      <details style={{ marginBottom: '.75rem' }}>
+        <summary style={{ cursor: 'pointer', fontSize: 'var(--step--1)', color: 'var(--ink-2)' }}>
+          What other families have written
+        </summary>
+        <ul id="profile-examples" style={{ marginTop: '.6rem', fontSize: 'var(--step--1)', color: 'var(--ink-3)' }}>
+          {EXAMPLES.map((example) => <li key={example.slice(0, 24)}>{example}</li>)}
+        </ul>
+      </details>
       <textarea
         aria-label="What someone covering a shift should know"
+        aria-describedby="profile-examples"
         value={body}
         maxLength={PROFILE_MAX}
         rows={14}
@@ -123,7 +132,6 @@ export function HouseholdProfile({
           if (timer.current) clearTimeout(timer.current);
           if (latest.current !== initial) void commit(latest.current);
         }}
-        placeholder={PLACEHOLDER}
         /*
          * No font size: app/globals.css floors every text-entry control at 16px, and an
          * inline one here would undercut it. This box is somebody typing about their
@@ -164,11 +172,22 @@ export function HouseholdProfile({
   );
 }
 
-/** Examples, marked as examples. Not a template, and nothing fills them in. */
-const PLACEHOLDER = `For example:
-
-She is usually up by 6.30 and likes the radio on before anyone speaks to her.
-
-The side gate code is easier than the front door. The dog barks and then settles.
-
-If she is unsettled at 3am it is almost always her hip, not confusion. Sitting up for twenty minutes helps more than anything else.`;
+/**
+ * Examples, marked as examples. Not a template, and nothing fills them in.
+ *
+ * THEY USED TO BE THE `placeholder` OF THIS BOX, which is the worst container on the
+ * page for them. A placeholder is gone at the first keystroke — so three worked
+ * examples of what "what someone covering a shift should know" even means vanished the
+ * moment a family started trying to write it, which is the moment they were for. They
+ * were grey-on-white, and several engines never announce a placeholder at all.
+ *
+ * In a `<details>` they stay. A returning household whose note is already written can
+ * shut them, and a family staring at an empty box at eleven at night can open them and
+ * leave them open.
+ */
+const EXAMPLES = [
+  'She is usually up by 6.30 and likes the radio on before anyone speaks to her.',
+  'The side gate code is easier than the front door. The dog barks and then settles.',
+  'If she is unsettled at 3am it is almost always her hip, not confusion. Sitting up '
+  + 'for twenty minutes helps more than anything else.',
+];

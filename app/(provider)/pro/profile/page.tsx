@@ -3,7 +3,7 @@ import { getPortalSession } from '@/lib/session';
 import { BIO_MAX, providerSelf } from '@/lib/pro';
 import { SaveForm, fieldStyle } from '@/components/SaveForm';
 import { updatePhoto, updateProfile } from '../actions';
-import { Prose, Section, Stack } from '@/components/layout';
+import { Labelled, Prose, Section, Stack } from '@/components/layout';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,23 +29,33 @@ export default async function ProProfile() {
 
         <div style={{ marginTop: '1.5rem' }}>
           <SaveForm action={updateProfile}>
-            <label htmlFor="preferredName" className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
-              What you would like to be called
-            </label>
-            <input
-              id="preferredName" name="preferredName" type="text" maxLength={120}
-              defaultValue={me.preferredName ?? ''} style={fieldStyle}
-              placeholder={me.fullName}
-            />
+            {/*
+              * The hint says what an empty box MEANS. It was `placeholder={me.fullName}`,
+              * which is the one placeholder worse than losing its text: a field that
+              * looks like it already holds your name, in grey, until you touch it.
+              */}
+            <Labelled
+              id="preferredName" label="What you would like to be called"
+              hint={`Leave this empty and we use ${me.fullName}.`}
+            >
+              <input
+                id="preferredName" name="preferredName" type="text" maxLength={120}
+                defaultValue={me.preferredName ?? ''} style={fieldStyle}
+              />
+            </Labelled>
 
-            <label htmlFor="bio" className="label" style={{ display: 'block', margin: '1.1rem 0 .35rem' }}>
-              About your work
-            </label>
-            <textarea
-              id="bio" name="bio" rows={8} maxLength={BIO_MAX}
-              defaultValue={me.bio ?? ''} style={fieldStyle}
-              placeholder="Twelve years on post-surgical recovery, mostly orthopaedic. I am used to working alongside a physiotherapist and I am comfortable with a hoist."
-            />
+            <Labelled
+              id="bio" label="About your work"
+              hint="For example: “Twelve years on post-surgical recovery, mostly
+                orthopaedic. I am used to working alongside a physiotherapist and I am
+                comfortable with a hoist.”"
+              style={{ marginTop: '1.1rem' }}
+            >
+              <textarea
+                id="bio" name="bio" rows={8} maxLength={BIO_MAX}
+                defaultValue={me.bio ?? ''} style={fieldStyle}
+              />
+            </Labelled>
 
             <div style={{
               display: 'grid', gap: '1rem', marginTop: '1.1rem',

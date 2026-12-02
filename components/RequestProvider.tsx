@@ -92,13 +92,25 @@ export function RequestProvider({
       >
         Anything you would like us to pass on (optional)
       </label>
+      {/*
+        * The example, as a hint rather than a `placeholder`. It used to be the second:
+        * gone the instant the person started typing, which is the instant it was
+        * useful, and announced by nothing. This is the only sentence on the screen that
+        * tells a family what sort of thing is worth saying here.
+        */}
+      <p
+        id="request-note-hint"
+        style={{ margin: '0 0 .4rem', fontSize: 'var(--step--1)', color: 'var(--ink-3)' }}
+      >
+        For example: “Mornings would suit us better, if that is possible.”
+      </p>
       <textarea
         id="request-note"
         name="note"
         rows={3}
         maxLength={1000}
         disabled={!available}
-        placeholder="Mornings would suit us better, if that is possible."
+        aria-describedby="request-note-hint"
         // No font size. The floor in app/globals.css decides it; see components/SaveForm.
         style={{
           width: '100%',

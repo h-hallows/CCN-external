@@ -4,7 +4,7 @@ import { RATE_NOTES_MAX, providerSelf } from '@/lib/pro';
 import { NO_FEE_TO_YOU } from '@/lib/proState';
 import { SaveForm, fieldStyle } from '@/components/SaveForm';
 import { updateRate } from '../actions';
-import { Prose, Section, Stack } from '@/components/layout';
+import { Labelled, Prose, Section, Stack } from '@/components/layout';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,14 +51,17 @@ export default async function ProRate() {
               <span style={{ color: 'var(--ink-3)', fontSize: 'var(--step--1)' }}>an hour</span>
             </div>
 
-            <label htmlFor="rateNotes" className="label" style={{ display: 'block', margin: '1.1rem 0 .35rem' }}>
-              Anything you want said alongside it
-            </label>
-            <textarea
-              id="rateNotes" name="rateNotes" rows={4} maxLength={RATE_NOTES_MAX}
-              defaultValue={me.rateNotes ?? ''} style={fieldStyle}
-              placeholder="Overnights are different — happy to discuss."
-            />
+            <Labelled
+              id="rateNotes" label="Anything you want said alongside it"
+              hint="For example: “Overnights are different — happy to discuss.” It is
+                shown to a household beside your rate."
+              style={{ marginTop: '1.1rem' }}
+            >
+              <textarea
+                id="rateNotes" name="rateNotes" rows={4} maxLength={RATE_NOTES_MAX}
+                defaultValue={me.rateNotes ?? ''} style={fieldStyle}
+              />
+            </Labelled>
           </SaveForm>
         </div>
       </Section>

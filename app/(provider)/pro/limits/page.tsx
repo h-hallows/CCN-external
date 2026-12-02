@@ -3,7 +3,7 @@ import { getPortalSession } from '@/lib/session';
 import { RESTRICTIONS_MAX, providerSelf } from '@/lib/pro';
 import { SaveForm, fieldStyle } from '@/components/SaveForm';
 import { updateLimits } from '../actions';
-import { Prose, Section, Stack } from '@/components/layout';
+import { Labelled, Prose, Section, Stack } from '@/components/layout';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,14 +31,16 @@ export default async function ProLimits() {
 
         <div style={{ marginTop: '1.5rem' }}>
           <SaveForm action={updateLimits}>
-            <label htmlFor="restrictions" className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
-              In your own words
-            </label>
-            <textarea
-              id="restrictions" name="restrictions" rows={7} maxLength={RESTRICTIONS_MAX}
-              defaultValue={me.restrictions ?? ''} style={fieldStyle}
-              placeholder="No heavy lifting without a hoist. I do not drive clients. I would rather not take overnight work on weekends."
-            />
+            <Labelled
+              id="restrictions" label="In your own words"
+              hint="For example: “No heavy lifting without a hoist. I do not drive
+                clients. I would rather not take overnight work on weekends.”"
+            >
+              <textarea
+                id="restrictions" name="restrictions" rows={7} maxLength={RESTRICTIONS_MAX}
+                defaultValue={me.restrictions ?? ''} style={fieldStyle}
+              />
+            </Labelled>
           </SaveForm>
         </div>
       </Section>

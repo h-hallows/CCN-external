@@ -9,7 +9,8 @@
  * itself has failed, and it imports `Main` from here. Keep this module free of
  * `lib/brand`, `lib/site`, `process.env` and anything that touches a database.
  */
-import type { ReactNode } from 'react';
+import { cloneElement, isValidElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 /**
  * Where the skip link lands, and the only place this id is written down.
@@ -64,6 +65,74 @@ export function Scroller({ label, children }: { label: string; children: ReactNo
   return (
     <div className="scroller" role="region" aria-label={label} tabIndex={0}>
       {children}
+    </div>
+  );
+}
+
+/**
+ * A label, its control, and the example underneath it — joined, so the example is not
+ * a placeholder.
+ *
+ * SIX CONTROLS IN THE PORTALS CARRIED THEIR EXAMPLE AS A `placeholder`, and every one
+ * of them already had a proper label; the placeholder was never standing in for a name.
+ * It was carrying the most useful sentence on the screen — "Twelve years on
+ * post-surgical recovery, mostly orthopaedic…" on the provider's bio, "No heavy lifting
+ * without a hoist" on their limits — in the one container that throws it away:
+ *
+ *   it disappears the instant somebody types, which is the instant they need it;
+ *   it is grey-on-white by default, which is the contrast this site exists to avoid;
+ *   several engines never announce it at all.
+ *
+ * And `/pro/profile` had `placeholder={me.fullName}`, which is worse than losing the
+ * example: a box that appears to already contain your name and does not.
+ *
+ * The public forms solved this long ago — `Field` in components/intakeForm.tsx renders
+ * a hint and wires `aria-describedby` to it — and the portals never got it, because
+ * they hand-write a `<label>` and a control at twenty-odd call sites and there was
+ * nowhere to put a sentence. This is that primitive, with the intake-specific half
+ * (server-side field errors) left out. It lives here because this module is the one
+ * every surface already imports and it reads no configuration and cannot throw.
+ *
+ * It clones the child rather than owning it, for the reason `Field` does: each screen
+ * passes its own `<input>`, `<select>` or `<textarea>`, which is what lets them differ
+ * in what they ask without differing in how they ask it. The description is merged
+ * rather than overwritten, so a control that already points at something keeps it.
+ */
+export function Labelled({
+  id, label, hint, children, style,
+}: {
+  id: string;
+  label: string;
+  /** The example, the unit, the consequence — whatever a placeholder was carrying. */
+  hint?: string;
+  children: ReactNode;
+  style?: React.CSSProperties;
+}) {
+  const hintId = `${id}-hint`;
+  const control = hint && isValidElement(children)
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+      'aria-describedby': [
+        hintId,
+        ...String((children as ReactElement<Record<string, unknown>>)
+          .props['aria-describedby'] ?? '').split(/\s+/).filter(Boolean),
+      ].join(' '),
+    })
+    : children;
+
+  return (
+    <div style={style}>
+      <label htmlFor={id} className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
+        {label}
+      </label>
+      {control}
+      {hint ? (
+        <p id={hintId} style={{
+          margin: '.4rem 0 0', fontSize: 'var(--step--1)', color: 'var(--ink-3)',
+          maxWidth: 'var(--measure)',
+        }}>
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -673,8 +673,18 @@ select {
  *  - anything holding a `.grid` or `.chips`. Cards and the nine place names are laid out
  *    across the full width on purpose, and squeezing them into a right-hand column would
  *    cost a column of cards to gain a heading nobody needed moved.
- *  - everything under a portal. Those screens are a console, read at a desk by somebody
- *    working through a queue, and they are not reading prose.
+ *  - nothing on the ground of being signed in. There WAS a fourth exclusion here —
+ *    `[data-surface='portal'] .section { display: block }` — written when no
+ *    accessibility rule and no pair of eyes had ever reached those eighteen screens,
+ *    on the guess that a console is not a reading surface. Two things were wrong with
+ *    it. It never applied: `.section:has(> h2):not(:has(.grid)):not(:has(.chips))` is
+ *    three classes and a type against that selector's two, so the opt-out lost every
+ *    cascade it was in and the portals had the two-column layout from the day it was
+ *    written. And it was the wrong call: looked at, `/pro/documents` reads better with
+ *    "Your referral agreement" and "The notice we gave you" down the side than stacked
+ *    above, because a list of documents IS an index. A declaration that promises an
+ *    exclusion it does not have is worse than either answer, so it is gone and this
+ *    paragraph is what is left of it.
  *
  * No `position: sticky` on the heading, although it is tempting: there are twelve public
  * routes and a sticky element that behaves oddly on one of them is a bug nobody reports.
@@ -701,10 +711,6 @@ select {
   }
   .section:has(> h2):not(:has(.grid)):not(:has(.chips)) > :not(h2) {
     grid-column: 2;
-  }
-  /* The console is not a reading surface. */
-  [data-surface='portal'] .section {
-    display: block;
   }
 }
 

@@ -37,8 +37,27 @@ export default async function Portal() {
 
   return (
     <Stack gap="lg">
+      {/*
+        * THE PAGE'S TITLE, WHICH THE SCREEN WITH SOMETHING ON IT DID NOT HAVE.
+        *
+        * The empty branch above renders `<h1>Your short list</h1>`. This one rendered
+        * `<Section title="Your short list">` per bench, and `Section` defaults to `h2`
+        * — so a household WITH a short list, which is every household the portal is
+        * for, was served the one screen on the site with no h1 at all, while a
+        * household still waiting got one. Exactly inverted, and nothing noticed because
+        * no accessibility rule in this repository had ever walked a signed-in page.
+        *
+        * One h1 for the page and an h2 per short list, headed by the kind of care it is
+        * about. That also retires the eyebrow: "Personal care" said twice, once as a
+        * label and once as a heading, is one of them too many — and a household with
+        * two cases open now gets two headings that differ, where before it got "Your
+        * short list" twice.
+        */}
+      <Section>
+        <h1>Your short list</h1>
+      </Section>
       {benches.map((bench) => (
-        <Section key={bench.shortlistId} label={CARE_LABEL[bench.care] ?? bench.care} title="Your short list">
+        <Section key={bench.shortlistId} title={CARE_LABEL[bench.care] ?? bench.care}>
           {bench.note ? (
             <Prose><p style={{ color: 'var(--ink-2)' }}>{bench.note}</p></Prose>
           ) : null}
@@ -67,8 +86,15 @@ export default async function Portal() {
                         {p.specialties.map((s) => s.replace(/_/g, ' ')).join(' · ')}
                       </p>
                     ) : null}
+                    {/*
+                      * The NAME, not "Read more". Three cards meant three links reading
+                      * "Read more", and a screen reader's list of links on the screen
+                      * where a family chooses between two or three people said "Read
+                      * more, Read more, Read more". A link has to say where it goes with
+                      * its surroundings taken away, because that is how it is read.
+                      */}
                     <Link href={`/portal/provider/${p.providerId}`} className="btn" style={{ marginTop: '.5rem' }}>
-                      Read more
+                      More about {p.fullName.split(' ')[0] ?? p.fullName}
                     </Link>
                   </>
                 ) : (

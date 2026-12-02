@@ -49,6 +49,10 @@ import { join } from 'node:path';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  ariaIdProblems, CONTROL, elements, FOCUSABLE, headingProblems, labelProblems,
+  landmarkProblems, linkProblems, spansOf, within,
+} from './a11y';
 import { seededDb } from '@h-hallows/core/testing';
 
 /* The page's JSX compiles to `React.createElement` here; nothing in the application
@@ -230,80 +234,18 @@ beforeAll(async () => {
 // A small reader for the rendered HTML
 // ---------------------------------------------------------------------------
 
-/**
- * `<[^>]*>` is safe on THIS html and would not be safe on the JSX it came from.
- *
- * tests/controlFontFloor.test.ts has to walk JSX attributes brace-aware, because an
- * arrow function in an attribute contains a `>`. React's server renderer escapes `<`,
- * `>`, `&`, `"` and `'` inside attribute values before they reach the output, so a `>`
- * in rendered html always closes a tag. The `foundEnough` guard is what would catch this
- * assumption being wrong: a scanner that silently matched nothing would make every rule
- * below vacuously true.
- */
-interface Element {
-  tag: string;
-  attrs: Record<string, string>;
-  /** Index of the `<` that opens it, for working out what encloses it. */
-  at: number;
-}
-
-function elements(html: string): Element[] {
-  const found: Element[] = [];
-  for (const m of html.matchAll(/<([a-zA-Z][\w-]*)((?:\s[^>]*)?)\/?>/g)) {
-    const attrs: Record<string, string> = {};
-    for (const a of m[2]!.matchAll(/([a-zA-Z-]+)(?:="([^"]*)")?/g)) {
-      attrs[a[1]!.toLowerCase()] = a[2] ?? '';
-    }
-    found.push({ tag: m[1]!.toLowerCase(), attrs, at: m.index });
-  }
-  return found;
-}
-
-/** The character ranges spanned by every `<tag …>…</tag>` of one kind. Labels, fieldsets
- * and `main` do not nest in this application, which is what makes this honest. */
-function spansOf(html: string, tag: string): [number, number][] {
-  const spans: [number, number][] = [];
-  const open = new RegExp(`<${tag}(\\s[^>]*)?>`, 'g');
-  for (const m of html.matchAll(open)) {
-    const close = html.indexOf(`</${tag}>`, m.index);
-    spans.push([m.index, close < 0 ? html.length : close]);
-  }
-  return spans;
-}
-
-const within = (spans: [number, number][], at: number) =>
-  spans.some(([from, to]) => at > from && at < to);
-
-const CONTROL = new Set(['input', 'select', 'textarea']);
-
 /*
- * The controls a person can actually meet, which is what every rule below is about.
+ * THE READER AND THE RULES MOVED TO tests/a11y.ts, and the reason is the file that
+ * imports them beside this one. These twelve public routes had thirty-five rules asked
+ * of them and the eighteen screens behind a session had none — so the rules are now a
+ * module, and tests/portalAccessibility.test.ts asks the same questions of the other
+ * half. A second copy is how the two halves would come to disagree about what a label
+ * is, which is the failure this whole file is organised against.
  *
- * A `type="hidden"` input is in none of those senses a control: it cannot be focused,
- * it renders nothing, it is not in the accessibility tree, and there is no moment at
- * which a reader could be told its name or misled by its placeholder. WCAG's labelling
- * requirement is about user interface components and a hidden input is not one.
- *
- * Written as one helper rather than a filter repeated in each rule, so a rule added
- * later inherits the exclusion instead of rediscovering it. `/enquire`'s `sourcePath`
- * was the first hidden field the site had — added when the three public forms were
- * given a real `action`, because a field the schema requires cannot live only in
- * JavaScript — and it failed this file on the day it appeared.
- *
- * THE HONEYPOT IS NOT EXEMPT, and must not become so. It is a real text input moved
- * off screen with a negative offset, so a screen reader walks straight into it; its
- * label is the only thing that makes it survivable for the reader it is not aimed at.
+ * What stays here is what is true of a PUBLIC page and not of a console: the statutory
+ * footer, the skip link's own tab position, the colour tokens, the live regions on the
+ * three intake forms, and the stylesheet rules.
  */
-function realControls(html: string): ReturnType<typeof elements> {
-  return elements(html)
-    .filter((e) => CONTROL.has(e.tag))
-    .filter((e) => e.attrs.type !== 'hidden');
-}
-/** Focusable without anybody saying so. */
-const FOCUSABLE = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary']);
-
-// ---------------------------------------------------------------------------
-
 describe('the walk found the site, so a pass means something', () => {
   it('rendered every public route', () => {
     // Twelve, and the list is written out above: a route added to the application and
@@ -342,26 +284,9 @@ describe('every page has exactly one h1, and the outline below it does not skip'
    * "what is this page". None is what the holding page had: a document with no title and
    * no outline at all.
    */
-  it('exactly one', () => {
-    for (const [path, html] of documents) {
-      const h1s = elements(html).filter((e) => e.tag === 'h1');
-      expect(h1s.length, `${path} renders ${h1s.length} h1 elements`).toBe(1);
-    }
-  });
-
-  it('no level is skipped on the way down', () => {
-    for (const [path, html] of documents) {
-      const levels = elements(html)
-        .filter((e) => /^h[1-6]$/.test(e.tag))
-        .map((e) => Number(e.tag[1]));
-      expect(levels[0], `${path} does not open with its h1`).toBe(1);
-      for (let i = 1; i < levels.length; i += 1) {
-        expect(
-          levels[i]! - levels[i - 1]!,
-          `${path} jumps from h${levels[i - 1]} to h${levels[i]}`,
-        ).toBeLessThanOrEqual(1);
-      }
-    }
+  it('exactly one, and no level skipped on the way down', () => {
+    const problems = [...documents].flatMap(([path, html]) => headingProblems(path, html));
+    expect(problems).toEqual([]);
   });
 });
 
@@ -373,36 +298,11 @@ describe('no control exists without a label a machine can find', () => {
    * about the association, and the placeholder check is separate so that "it has a
    * placeholder" can never be mistaken for a pass.
    */
-  it('every input, select and textarea is named', () => {
-    for (const [path, html] of documents) {
-      const labelSpans = spansOf(html, 'label');
-      const labelled = new Set(
-        elements(html).filter((e) => e.tag === 'label' && e.attrs.for).map((e) => e.attrs.for!),
-      );
-      for (const control of realControls(html)) {
-        const how = control.attrs['aria-label'] ? 'aria-label'
-          : control.attrs['aria-labelledby'] ? 'aria-labelledby'
-            : control.attrs.id && labelled.has(control.attrs.id) ? 'label[for]'
-              : within(labelSpans, control.at) ? 'wrapping label'
-                : null;
-        expect(
-          how,
-          `${path}: <${control.tag} name="${control.attrs.name ?? '?'}"> has no label`,
-        ).not.toBeNull();
-      }
-    }
+  it('every input, select and textarea is named, and none leans on a placeholder', () => {
+    const problems = [...documents].flatMap(([path, html]) => labelProblems(path, html));
+    expect(problems).toEqual([]);
   });
 
-  it('and none of them is leaning on a placeholder instead', () => {
-    for (const [path, html] of documents) {
-      for (const control of realControls(html)) {
-        expect(
-          control.attrs.placeholder,
-          `${path}: <${control.tag} name="${control.attrs.name}"> uses a placeholder`,
-        ).toBeUndefined();
-      }
-    }
-  });
 });
 
 describe('what a field says about itself is attached to the field', () => {
@@ -491,22 +391,10 @@ describe('what a field says about itself is attached to the field', () => {
   });
 
   it('every id named by an aria attribute exists on the page', () => {
-    for (const [path, html] of documents) {
-      const ids = new Set(elements(html).map((e) => e.attrs.id).filter(Boolean));
-      for (const element of elements(html)) {
-        for (const attribute of ['aria-describedby', 'aria-labelledby', 'aria-controls']) {
-          const value = element.attrs[attribute];
-          if (!value) continue;
-          for (const named of value.split(/\s+/).filter(Boolean)) {
-            // An aria attribute pointing at nothing is worse than no aria attribute:
-            // it reads as handled and announces nothing.
-            expect(ids.has(named), `${path}: ${attribute}="${named}" names no element`)
-              .toBe(true);
-          }
-        }
-      }
-    }
+    const problems = [...documents].flatMap(([path, html]) => ariaIdProblems(path, html));
+    expect(problems).toEqual([]);
   });
+
 });
 
 describe('a live region that only exists when it has something to say never says it', () => {
@@ -613,23 +501,20 @@ describe('the skip link and its landmark are one mechanism', () => {
   });
 
   it('one landmark of each kind per page, and the footer is not inside the main', () => {
-    for (const [path, html] of documents) {
-      const found = elements(html);
-      expect(found.filter((e) => e.tag === 'main').length, `${path} has two mains`).toBe(1);
-      /*
-       * A `<footer>` that descends from `<main>` is NOT a contentinfo landmark — the
-       * mapping only applies to a footer scoped to the document. Wrapping a whole page
-       * in `Main` therefore takes the statutory footer out of the landmark list while
-       * appearing to add one, which is how the first version of app/not-found.tsx's fix
-       * was wrong.
-       */
-      const mainSpan = spansOf(html, 'main');
-      for (const footer of found.filter((e) => e.tag === 'footer')) {
-        expect(within(mainSpan, footer.at), `${path}: the footer is inside the main`)
-          .toBe(false);
-      }
-      expect(found.some((e) => e.tag === 'footer'), `${path} has no footer`).toBe(true);
-    }
+    /*
+     * `requireFooter: true`, which is the one thing this walk asks and the portal walk
+     * does not: the statutory footer is an obligation on an advertisement under
+     * § 1812.533(b)(2), and a signed-in console is not one.
+     *
+     * A `<footer>` that descends from `<main>` is NOT a contentinfo landmark — the
+     * mapping only applies to a footer scoped to the document. Wrapping a whole page in
+     * `Main` therefore takes the statutory footer out of the landmark list while
+     * appearing to add one, which is how the first version of app/not-found.tsx's fix
+     * was wrong.
+     */
+    const problems = [...documents].flatMap(
+      ([path, html]) => landmarkProblems(path, html, { requireFooter: true }));
+    expect(problems).toEqual([]);
   });
 
   it('the id and the two components are declared together and nowhere else', () => {
@@ -760,19 +645,8 @@ describe('nothing focusable is hidden from the people who need it most', () => {
   });
 
   it('every link says where it goes without its surroundings', () => {
-    for (const [path, html] of documents) {
-      for (const [from, to] of spansOf(html, 'a')) {
-        const inner = html.slice(html.indexOf('>', from) + 1, to);
-        const words = inner.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').trim();
-        const anchor = elements(html).find((e) => e.at === from)!;
-        const name = anchor.attrs['aria-label'] ?? words;
-        expect(name.length, `${path}: a link with href="${anchor.attrs.href}" has no text`)
-          .toBeGreaterThan(0);
-        for (const useless of ['click here', 'read more', 'here', 'more', 'link']) {
-          expect(name.toLowerCase(), `${path}: a link reads "${name}"`).not.toBe(useless);
-        }
-      }
-    }
+    const problems = [...documents].flatMap(([path, html]) => linkProblems(path, html));
+    expect(problems).toEqual([]);
   });
 
   it('the document says what language it is in', () => {

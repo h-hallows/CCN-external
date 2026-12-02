@@ -30,7 +30,20 @@ import { ROOT } from './importGraph';
  * tests/accessibility.test.ts, which says it at length. */
 (globalThis as unknown as { React: typeof React }).React = React;
 
-const css = readFileSync(join(ROOT, 'app/globals.css'), 'utf8');
+/*
+ * THE STYLESHEET WITH ITS COMMENTS REMOVED, and this is the fifth time a scan in this
+ * repository has read a comment as code. The paragraph in app/globals.css explaining
+ * why a `[data-surface='portal'] .section` opt-out was deleted contains that selector
+ * and the words `.section:has(> h2)` — so the first version of the rules below found
+ * the explanation, decided the opt-out was back, and separately reported the media
+ * query missing because the nearest `@media` above the comment is the reduced-motion
+ * block.
+ *
+ * The pattern is always the same: the comment that explains a rule is written in the
+ * vocabulary the rule forbids, and it is the passage most worth keeping. Strip first.
+ */
+const css = readFileSync(join(ROOT, 'app/globals.css'), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, ' ');
 
 /** The body of the two-column rule, or null. */
 function twoColumn(): string | null {
@@ -108,10 +121,23 @@ describe('a prose section uses the width it has, above the width where that help
     }
   });
 
-  it('leaves the console alone, which is not a reading surface', () => {
+  it('carries no opt-out that the cascade would throw away', () => {
+    /*
+     * There was one, for the portals, and it never applied: `[data-surface='portal']
+     * .section` is two classes against the three-classes-and-a-type of the rule above
+     * it, so it lost every cascade it was in and the console had the two-column layout
+     * from the day the opt-out was written. Nobody could see that, because no rule and
+     * no pair of eyes had ever reached a signed-in screen — which is the gap
+     * tests/portalAccessibility.test.ts now closes.
+     *
+     * A CSS declaration that reads as a guarantee and is silently outranked is this
+     * repository's own failure mode in a stylesheet. The exclusions that remain are
+     * all written into the one selector, where the cascade cannot drop them.
+     */
     expect(
       css,
-      'the portal screens pick up a prose layout. They are a queue read at a desk.',
-    ).toMatch(/\[data-surface='portal'\] \.section \{\s*display: block/);
+      "a surface-level opt-out is back. It will lose to .section:has(> h2), which is "
+      + 'more specific; put the exclusion in that selector instead.',
+    ).not.toMatch(/\[data-surface='portal'\] \.section/);
   });
 });
