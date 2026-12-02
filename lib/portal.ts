@@ -57,19 +57,54 @@ interface ItemRow {
   photo_consent_on: string | null;
   position: number;
   appears_available: boolean;
+  /**
+   * The real values, added to `v_shortlist_items_client` by core 0030. `availability`
+   * used to pass `transports: false` and `status: 'active'` as literals because the
+   * view did not expose them.
+   */
+  transports: boolean;
+  status: string;
 }
 
 interface CredRow { provider_id: string; type: string; expires_on: string | null }
 
 /**
  * Eligibility is re-checked here even though the view already reports
- * `appears_available`.
+ * `appears_available`, and even though core 0030 now refuses to publish an ineligible
+ * provider onto a bench at all.
  *
- * The view is a safety net for the EXPIRED case only. It cannot cover a MISSING
- * required credential, because that needs the per-type matrix from @h-hallows/core. The view
- * exists so a query written in a hurry fails safe; this is the check that is actually
- * correct, and it runs on every render because a shortlist published Monday can hold a
- * provider whose clearance lapses Tuesday.
+ * THREE CHECKS, AND WHAT EACH IS FOR — because the comment that used to be here got
+ * two of the three wrong.
+ *
+ *  1. `trg_bench_eligible` (core 0030) refuses the INSERT. That is the strongest of the
+ *     three and the only one that cannot be skipped by a query, but it can only ever
+ *     speak about the moment of publication.
+ *  2. `appears_available` on the view is the weakest: expired-only, and an advisory
+ *     column, so `SELECT *` carries it past any query that does not test it.
+ *  3. This function is the one that runs at RENDER time, which is the thing the other
+ *     two cannot do: a bench published on Monday can hold a provider whose clearance
+ *     lapses on Tuesday, and the household reads the screen on Wednesday.
+ *
+ * What the old comment claimed, and why both halves were false. It said the view was "a
+ * safety net for the EXPIRED case only" and that this was "the check that is actually
+ * correct" — while this function passed `transports: false` and `status: 'active'` as
+ * literals.
+ *
+ * `transports` was the live defect. `requiredFor()` adds auto insurance and a driving
+ * licence when it is true, so for a provider who drives a household's parent neither was
+ * ever checked — and `lib/request.ts` calls the same path, so the request succeeded too.
+ * `lib/pro.ts` passed the real `self.transports` all along, so the two surfaces
+ * disagreed about the same person. Every provider in the seed is `transports = false`,
+ * which is why the invented value and the real one agreed on all of them.
+ *
+ * `status` is the honest half of the correction, and smaller than it looks: the view's
+ * `appears_available` already includes `p.status = 'active'`, and this function returns
+ * false on it before reaching `eligibility()`. So the view, not this call, is what keeps
+ * a `do_not_refer` provider off a bench — which is the opposite of what the old comment
+ * said, and no test here can tell the two apart, because a provider cannot be
+ * `do_not_refer` and `appears_available` at once. Passing the real value makes
+ * `eligibility()`'s own answer and its `reason` true rather than accidentally agreeing,
+ * and stops the next caller inheriting a literal that was never checked.
  */
 function availability(
   item: ItemRow,
@@ -81,7 +116,7 @@ function availability(
     .filter((c) => c.provider_id === item.provider_id)
     .map((c) => ({ type: c.type as CredentialType, expiresOn: c.expires_on }));
   return eligibility(
-    { type: item.type as never, transports: false, status: 'active' },
+    { type: item.type as never, transports: item.transports, status: item.status as never },
     mine,
     now,
   ).eligible;
@@ -164,7 +199,8 @@ export async function currentBenches(
     `SELECT s.id AS shortlist_id, s.case_id, s.published_at::text, s.note, c.care::text AS care,
             v.provider_id, v.full_name, v.type::text AS type, v.rate_hourly::text,
             v.specialties, v.languages, v.restrictions,
-            v.photo_url, v.photo_consent_on, v.position, v.appears_available
+            v.photo_url, v.photo_consent_on, v.position, v.appears_available,
+            v.transports, v.status::text AS status
        FROM published_shortlists s
        JOIN cases c ON c.id = s.case_id
        JOIN v_shortlist_items_client v ON v.shortlist_id = s.id

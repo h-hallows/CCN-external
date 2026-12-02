@@ -18,6 +18,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ROOT, code, reachableFrom, walk } from './importGraph';
 import type { DbHandle } from '@h-hallows/core/db';
 import { seededDb } from '@h-hallows/core/testing';
+import { publishBeforeLapse } from './benchFixture';
 import { requestProvider, openRequestFor } from '@/lib/request';
 import type { PortalSession } from '@/lib/session';
 
@@ -98,8 +99,10 @@ beforeAll(async () => {
      VALUES ($1, 'operator', 'Two people we would send.') RETURNING id`, [kase.id])).id;
   await db.query(
     `INSERT INTO published_shortlist_items (shortlist_id, provider_id, position)
-     VALUES ($1,$2,1), ($1,$3,2)`,
-    [shortlistId, eligibleId, lapsedId]);
+     VALUES ($1,$2,1)`, [shortlistId, eligibleId]);
+  // Published while in date, then lapsed — the sequence the render-time check exists
+  // for, and since core 0030 the only one a bench can be in. See tests/benchFixture.ts.
+  await publishBeforeLapse(db, shortlistId, lapsedId, 2);
 });
 
 describe('a request is a request and nothing more', () => {
@@ -224,6 +227,47 @@ describe('what the action refuses', () => {
     if (outcome.ok) return;
     expect(outcome.reason).toBe('unavailable');
     expect(await rowCount('shortlist_requests')).toBe(before);
+  });
+
+  it('refuses a provider who drives with no auto insurance, and writes nothing', async () => {
+    /*
+     * T06, on the write path. `lib/request.ts` calls `benchProvider`, which goes through
+     * the same `availability()` that passed `transports: false` as a literal — so a
+     * provider who drives a household's parent with neither auto insurance nor a licence
+     * on file was not merely shown as available, the request for them succeeded.
+     *
+     * The disabled button on the profile page is a courtesy; this is the control.
+     */
+    const ok = await requestProvider(ours, { providerId: eligibleId });
+    expect(ok.ok, 'the fixture must start from a requestable provider').toBe(true);
+    if (ok.ok) {
+      await db.query(`DELETE FROM shortlist_requests WHERE id = $1`, [ok.requestId]);
+    }
+
+    const before = await rowCount('shortlist_requests');
+    await db.query(`UPDATE providers SET transports = true WHERE id = $1`, [eligibleId]);
+    try {
+      const outcome = await requestProvider(ours, { providerId: eligibleId });
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) expect(outcome.reason).toBe('unavailable');
+      expect(await rowCount('shortlist_requests')).toBe(before);
+    } finally {
+      await db.query(`UPDATE providers SET transports = false WHERE id = $1`, [eligibleId]);
+    }
+  });
+
+  it('refuses a provider the registry has stopped referring, and writes nothing', async () => {
+    const before = await rowCount('shortlist_requests');
+    await db.query(`UPDATE providers SET status = 'do_not_refer' WHERE id = $1`,
+      [eligibleId]);
+    try {
+      const outcome = await requestProvider(ours, { providerId: eligibleId });
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) expect(outcome.reason).toBe('unavailable');
+      expect(await rowCount('shortlist_requests')).toBe(before);
+    } finally {
+      await db.query(`UPDATE providers SET status = 'active' WHERE id = $1`, [eligibleId]);
+    }
   });
 
   it('never says why a provider is unavailable', async () => {

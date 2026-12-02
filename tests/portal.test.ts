@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ROOT, rel, walk } from './importGraph';
 import type { DbHandle } from '@h-hallows/core/db';
 import { seededDb } from '@h-hallows/core/testing';
+import { publishBeforeLapse } from './benchFixture';
 import { benchProvider, currentBenches } from '@/lib/portal';
 import type { PortalSession } from '@/lib/session';
 
@@ -78,8 +79,11 @@ beforeAll(async () => {
      VALUES ($1, 'operator', 'Two people we would send.') RETURNING id`, [kase.id])).id;
   await db.query(
     `INSERT INTO published_shortlist_items (shortlist_id, provider_id, position)
-     VALUES ($1,$2,1), ($1,$3,2)`,
-    [shortlistId, eligibleId, lapsedId]);
+     VALUES ($1,$2,1)`, [shortlistId, eligibleId]);
+  // Published while in date, then lapsed. See tests/benchFixture.ts: core 0030 refuses
+  // to bench somebody who is already ineligible, which is I12, so the only way onto a
+  // bench is the way this happens in real life.
+  await publishBeforeLapse(db, shortlistId, lapsedId, 2);
 });
 
 describe('a household sees its own bench and nobody else\'s', () => {
@@ -118,6 +122,90 @@ describe('staleness is re-checked at render, and the reason never leaves', () =>
     const bench = (await currentBenches(ours))[0]!;
     const fine = bench.providers.find((p) => p.providerId === eligibleId)!;
     expect(fine.available).toBe(true);
+  });
+
+  /*
+   * T06. `availability()` called `eligibility()` with `transports: false` and
+   * `status: 'active'` written in as literals, because the client view did not expose
+   * either column. Two consequences, both live:
+   *
+   *   - `requiredFor()` adds auto insurance and a driving licence when `transports` is
+   *     true, so a provider who drives a household's parent with neither on file passed
+   *     the client portal's check — and `lib/request.ts` uses the same call, so the
+   *     request succeeded too.
+   *   - the only thing keeping a `do_not_refer` provider off the bench was
+   *     `p.status = 'active'` inside the view, while the comment above this function
+   *     said the view was a net for the expired case only and that this was the real
+   *     check.
+   *
+   * `lib/pro.ts` passed the real `self.transports` all along, so the two surfaces
+   * disagreed about the same person. Nothing caught it because every provider in the
+   * seed is `transports = false` and `active`: the invented pair and the real pair agree
+   * on all of them, which is why the fixtures below change one and watch.
+   */
+  it('excludes a provider who drives with no auto insurance on file', async () => {
+    const before = (await currentBenches(ours))[0]!
+      .providers.find((p) => p.providerId === eligibleId)!;
+    expect(before.available, 'the fixture must start from an available provider').toBe(true);
+
+    await db.query(`UPDATE providers SET transports = true WHERE id = $1`, [eligibleId]);
+    try {
+      const after = (await currentBenches(ours))[0]!
+        .providers.find((p) => p.providerId === eligibleId)!;
+      expect(after.available).toBe(false);
+    } finally {
+      await db.query(`UPDATE providers SET transports = false WHERE id = $1`, [eligibleId]);
+    }
+  });
+
+  it('keeps a transporting provider available once both documents are on file', async () => {
+    // The other half: `transports` must not be a blanket exclusion, only a wider matrix.
+    await db.query(`UPDATE providers SET transports = true WHERE id = $1`, [eligibleId]);
+    const written: string[] = [];
+    try {
+      for (const type of ['auto_insurance', 'drivers_license']) {
+        const [row] = await db.query<{ id: string }>(
+          `INSERT INTO credentials
+             (provider_id, type, expires_on, verified_on, verified_by, verification_source)
+           VALUES ($1, $2::credential_type,
+                   (now() AT TIME ZONE 'America/Los_Angeles')::date + 180,
+                   (now() AT TIME ZONE 'America/Los_Angeles')::date, 'test', 'test fixture')
+           RETURNING id`, [eligibleId, type]);
+        written.push(row!.id);
+      }
+      const after = (await currentBenches(ours))[0]!
+        .providers.find((p) => p.providerId === eligibleId)!;
+      expect(after.available).toBe(true);
+    } finally {
+      for (const id of written) {
+        await db.query(`UPDATE credentials SET deleted_at = now() WHERE id = $1`, [id]);
+      }
+      await db.query(`UPDATE providers SET transports = false WHERE id = $1`, [eligibleId]);
+    }
+  });
+
+  it('excludes a provider the registry has stopped referring', async () => {
+    /*
+     * `do_not_refer` is the forward-only stop in I4: the registry cannot end a
+     * relationship, but it can decline to make new referrals, and the household must
+     * not be offered somebody the registry would not send.
+     *
+     * WHICH LAYER THIS TEST IS WATCHING. The view's `appears_available` already includes
+     * `p.status = 'active'`, so this passes whether or not `availability()` is handed
+     * the real status — a provider cannot be `do_not_refer` and `appears_available` at
+     * the same time, so nothing written here can separate the two. Sabotaging the status
+     * literal leaves this green, correctly. It is the view that does the work, which is
+     * the reverse of what the comment in lib/portal.ts used to say.
+     */
+    await db.query(`UPDATE providers SET status = 'do_not_refer' WHERE id = $1`,
+      [eligibleId]);
+    try {
+      const after = (await currentBenches(ours))[0]!
+        .providers.find((p) => p.providerId === eligibleId)!;
+      expect(after.available).toBe(false);
+    } finally {
+      await db.query(`UPDATE providers SET status = 'active' WHERE id = $1`, [eligibleId]);
+    }
   });
 
   it('carries no credential reason anywhere in what the page receives', async () => {

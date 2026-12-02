@@ -18,6 +18,7 @@ import {
 } from './importGraph';
 import type { DbHandle } from '@h-hallows/core/db';
 import { seededDb } from '@h-hallows/core/testing';
+import { ASSIGNMENT_LOG_INSERT, feeBasisOf } from '@h-hallows/core/domain';
 import { caseProfiles, saveCaseProfile, PROFILE_MAX } from '@/lib/caseProfile';
 import { caseSchedules, byDay } from '@/lib/schedule';
 import { eligibleProviderIds } from '@/lib/portal';
@@ -63,9 +64,20 @@ beforeAll(async () => {
   db = await seededDb();
 
   const household = await one<{ id: string }>(
-    `INSERT INTO households (display_name, dm_name, cr_area, status)
-     VALUES ('W7 fixture household', 'W7 decision maker', 'brentwood', 'active')
+    // An ordering physician, because the primary here is an RN and core 0029 keys
+    // § 1812.524 on the referred provider rather than the care type. This fixture is
+    // about what a household may read, not about that gate.
+    `INSERT INTO households (display_name, dm_name, cr_area, status, physician_name)
+     VALUES ('W7 fixture household', 'W7 decision maker', 'brentwood', 'active',
+             'Dr W7 Fixture')
      RETURNING id`);
+  // The patient's name and address: ASSIGNMENT_LOG_INSERT reads them from the household
+  // record rather than taking them as arguments, so a fixture cannot supply a patient
+  // address that is not the one on file. They have to be on file.
+  await db.query(
+    `UPDATE households SET cr_name = 'W7 care recipient',
+                           cr_address = '1 W7 Way, Brentwood, CA'
+      WHERE id = $1`, [household.id]);
   const other = await one<{ id: string }>(
     `INSERT INTO households (display_name, dm_name, cr_area, status)
      VALUES ('W7 fixture onlooker', 'W7 onlooker', 'malibu', 'active')
@@ -100,18 +112,41 @@ beforeAll(async () => {
 
   // A disclosure and the referral it belongs to.
   const timeline = await one<{ id: string }>(
-    `INSERT INTO timeline_entries (case_id, type, author, body)
-     VALUES ($1, 'disclosure', 'operator', 'Oral disclosure given by telephone')
-     RETURNING id`, [caseId]);
+    `INSERT INTO timeline_entries (case_id, type, author, body, provider_id)
+     VALUES ($1, 'disclosure', 'operator', 'Oral disclosure given by telephone', $2)
+     RETURNING id`, [caseId, primaryId]);
+  /*
+   * `nurse_disclosure_required` is no longer passed, and could not be: core 0027
+   * derives it from `for_provider_id` in a BEFORE INSERT trigger and overwrites
+   * whatever the caller supplies. This fixture used to assert it as `true` by hand,
+   * which was the only place in the system that value had ever been set — the product
+   * never set it at all, so the gate it arms had never fired. It comes out true here
+   * because the primary is an RN, which is what the documents test below reads.
+   *
+   * Left undelivered on purpose: the § 1812.533(b)(4) panel is supposed to read as
+   * `due`. The case was inserted as `active` before this disclosure existed, so
+   * `assert_nurse_disclosure` has nothing to refuse — it fires on a transition, and
+   * there is no further one.
+   *
+   * The referral and its § 1812.529 log sheet go in together, because the primary is a
+   * nurse and core 0029 keys that obligation on who was referred. The sheet derives
+   * every statutory field from the rows above; this fixture cannot invent one.
+   */
   const disclosure = await one<{ id: string }>(
     `INSERT INTO disclosures (case_id, timeline_id, disclosed_to, disclosed_by, method,
-                              written_due_on, nurse_disclosure_required)
-     VALUES ($1, $2, 'W7 decision maker', 'operator', 'phone', current_date + 3, true)
-     RETURNING id`, [caseId, timeline.id]);
-  referralId = (await one<{ id: string }>(
-    `INSERT INTO referrals (case_id, provider_id, disclosure_id, referred_by)
-     VALUES ($1, $2, $3, 'operator') RETURNING id`,
-    [caseId, primaryId, disclosure.id])).id;
+                              written_due_on, for_provider_id)
+     VALUES ($1, $2, 'W7 decision maker', 'operator', 'phone',
+             (now() AT TIME ZONE 'America/Los_Angeles')::date + 3, $3)
+     RETURNING id`, [caseId, timeline.id, primaryId]);
+  referralId = await db.transaction(async (tx) => {
+    const [ref] = await tx.query<{ id: string }>(
+      `INSERT INTO referrals (case_id, provider_id, disclosure_id, referred_by)
+       VALUES ($1, $2, $3, 'operator') RETURNING id`,
+      [caseId, primaryId, disclosure.id]);
+    await tx.query(ASSIGNMENT_LOG_INSERT,
+      [ref!.id, feeBasisOf(18), 'operator', null]);
+    return ref!.id;
+  });
 });
 
 describe('the household profile is the one thing a household writes', () => {

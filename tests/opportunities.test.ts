@@ -70,10 +70,20 @@ beforeAll(async () => {
   // Providers the seed has not already referred anywhere, so "one open opportunity"
   // means the one this file creates. Naming a provider outright gave two, because the
   // seed had referred them — the kind of fixture that passes until the seed changes.
+  /*
+   * And outside Chapter 7, which this file does not set out to exercise. Core 0029 keys
+   * § 1812.524 and § 1812.529 on the referred provider, so an RN here would need an
+   * ordering physician on the household and a § 1812.529 log sheet with the referral —
+   * requirements this fixture would have to satisfy for no reason, since the subject is
+   * what a provider sees of an open opportunity.
+   *
+   * `chapter_7_applies` is the database's own predicate, called rather than restated.
+   */
   const clean = await db.query<{ id: string }>(
     `SELECT p.id FROM providers p
       WHERE p.id NOT IN (SELECT provider_id FROM referrals)
         AND p.status = 'active'
+        AND NOT chapter_7_applies(p.type, 'companion')
       ORDER BY p.full_name
       LIMIT 2`);
   expect(clean.length, 'the seed has no unreferred providers to use').toBe(2);
@@ -97,13 +107,19 @@ beforeAll(async () => {
      RETURNING id`, [household.id])).id;
 
   const timeline = await one<{ id: string }>(
-    `INSERT INTO timeline_entries (case_id, type, author, body)
-     VALUES ($1, 'disclosure', 'operator', 'Oral disclosure given') RETURNING id`, [caseId]);
+    `INSERT INTO timeline_entries (case_id, type, author, body, provider_id)
+     VALUES ($1, 'disclosure', 'operator', 'Oral disclosure given', $2) RETURNING id`,
+    [caseId, myProviderId]);
+  // `for_provider_id`: core 0027 refuses a disclosure that does not name the provider
+  // it was given about, and derives the § 1812.533(b)(4) requirement from it.
   const disclosure = await one<{ id: string }>(
     `INSERT INTO disclosures (case_id, timeline_id, disclosed_to, disclosed_by, method,
-                              written_due_on)
-     VALUES ($1, $2, 'W9 decision maker', 'operator', 'phone', current_date + 3)
-     RETURNING id`, [caseId, timeline.id]);
+                              written_due_on, for_provider_id,
+                              nurse_disclosure_sent_on, nurse_disclosure_method)
+     VALUES ($1, $2, 'W9 decision maker', 'operator', 'phone',
+             (now() AT TIME ZONE 'America/Los_Angeles')::date + 3, $3,
+             (now() AT TIME ZONE 'America/Los_Angeles')::date, 'phone')
+     RETURNING id`, [caseId, timeline.id, myProviderId]);
   referralId = (await one<{ id: string }>(
     `INSERT INTO referrals (case_id, provider_id, disclosure_id, referred_by)
      VALUES ($1, $2, $3, 'operator') RETURNING id`,

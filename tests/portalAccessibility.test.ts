@@ -166,8 +166,14 @@ beforeAll(async () => {
      VALUES ($1, 'a11y fixture', 'Two people who fit what you described.')
      RETURNING id`, [seeded.case_id]);
   const bench = await db.query<{ id: string }>(
-    `SELECT id FROM providers WHERE status = 'active' ORDER BY created_at, id LIMIT 2`);
-  if (bench.length < 2) throw new Error('the seed has fewer than two active providers');
+    // Eligible, because core 0030 refuses to bench anybody who is not. This read was
+    // `status = 'active'` alone and happened to pick Grace Okonkwo, whose TB clearance
+    // has expired — which this suite does not care about either way.
+    `SELECT id FROM providers
+      WHERE status = 'active' AND deleted_at IS NULL
+        AND array_length(lapsed_required_credentials(id), 1) IS NULL
+      ORDER BY created_at, id LIMIT 2`);
+  if (bench.length < 2) throw new Error('the seed has fewer than two eligible providers');
   for (const [position, provider] of bench.entries()) {
     await db.query(
       `INSERT INTO published_shortlist_items (shortlist_id, provider_id, position)
