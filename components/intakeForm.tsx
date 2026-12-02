@@ -72,7 +72,15 @@ export async function postIntake(
         fieldErrors,
         message: payload.message
           ?? (pointed
-            ? 'Some of that needs another look — see the notes below.'
+            /*
+             * "See the notes below" was wrong about where they are. The notes are each
+             * field's own error paragraph, scattered up the form — measured on /enquire
+             * after a refusal, the first of them rendered 293px ABOVE the viewport while
+             * this sentence sat under the button the reader was still focused on. They
+             * are gathered at the top of the form now, in `ErrorSummary`, which is also
+             * what takes focus.
+             */
+            ? 'Some of that needs another look — the list is at the top of the form.'
             : 'We could not take that just now. Please call us instead — it is quicker anyway.'),
       };
     }
@@ -88,6 +96,27 @@ export async function postIntake(
       message: 'We could not take that just now. Please call us instead.',
     };
   }
+}
+
+/**
+ * Several refusals of one field, read as prose.
+ *
+ * `join('. ')` was doing this in three places and every message in lib/schemas/intake.ts
+ * already ends in a full stop, so a telephone box containing "x" breaks two rules and
+ * printed "That looks too short for a number we could call.. Enter a phone number we
+ * can call" — a stammer, under the field, in red, to somebody who has just been told
+ * their form did not go. Zod returns every rule a value broke, so two is ordinary rather
+ * than exotic.
+ *
+ * One function and not three joins, because the error summary made it a fourth site and
+ * four copies of a punctuation decision is how one of them ends up different.
+ */
+export function sentences(messages: string[]): string {
+  return messages
+    .map((m) => m.trim())
+    .filter(Boolean)
+    .map((m) => (/[.!?]$/.test(m) ? m : `${m}.`))
+    .join(' ');
 }
 
 /**
@@ -177,7 +206,7 @@ export function Field({
         <p id={errorId} style={{
           margin: '.35rem 0 0', fontSize: 'var(--step--1)', color: 'var(--crit)',
         }}>
-          <strong>Error:</strong> {errors!.join('. ')}
+          <strong>Error:</strong> {sentences(errors!)}
         </p>
       ) : null}
     </div>
@@ -223,9 +252,20 @@ export function groupErrorId(legend: string): string {
 }
 
 export function Group({
-  legend, hint, errors, children,
+  legend, name, hint, errors, children,
 }: {
   legend: string;
+  /**
+   * The schema key this group's error belongs to, when it has one.
+   *
+   * A grid of thirty checkboxes has no control to be the anchor — `areas` is refused as
+   * a set, and there is no `#areas` on the page for the error summary to link to. The
+   * fieldset is the thing that is invalid, so the fieldset carries the id and is made a
+   * focus target. Landing there puts the reader on the legend with the whole group and
+   * its error ahead of them, which is where somebody told "tick at least one area"
+   * needs to be.
+   */
+  name?: string;
   hint?: string;
   errors?: string[] | undefined;
   children: React.ReactNode;
@@ -238,6 +278,10 @@ export function Group({
 
   return (
     <fieldset
+      id={name}
+      // Only when it is an anchor. A fieldset with no id has nothing to be focused for,
+      // and a tab stop that announces a legend and does nothing is worse than none.
+      {...(name ? { tabIndex: -1 } : {})}
       style={{ border: 0, padding: 0, margin: '0 0 2rem' }}
       aria-describedby={describedBy || undefined}
       {...(bad ? { 'aria-invalid': true } : {})}
@@ -278,7 +322,7 @@ export function Group({
         <p id={errorId} style={{
           margin: '.4rem 0 0', fontSize: 'var(--step--1)', color: 'var(--crit)',
         }}>
-          <strong>Error:</strong> {errors!.join('. ')}
+          <strong>Error:</strong> {sentences(errors!)}
         </p>
       ) : null}
       {children}
@@ -340,6 +384,115 @@ export function Confirmation({
       {reference ? (
         <p className="label nums" style={{ marginBottom: 0 }}>Your reference: {reference}</p>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * EVERYTHING THE SERVER REFUSED, AT THE TOP OF THE FORM, HOLDING FOCUS.
+ *
+ * WHAT HAPPENED WITHOUT THIS. A refused submission left focus exactly where it was — on
+ * the submit button — and said "Some of that needs another look, see the notes below".
+ * The notes were not below. They are each field's own error paragraph, printed in place,
+ * and on /enquire the first of them rendered 293 pixels ABOVE the top of the viewport.
+ * So a sighted reader was told to look down at an empty space, and a reader using a
+ * screen reader was told a sentence by a polite live region and then left standing on a
+ * button, with the fourteen fields and the one that was actually wrong behind them. The
+ * form was refused and nothing on the screen said which part of it.
+ *
+ * This is `Confirmation`'s mirror, and it is the same mechanism for the same reason: a
+ * form has exactly two outcomes a person must be told about, and both of them have to
+ * move focus, because focus is the one announcement that works whatever the engine does
+ * with a live region. `Confirmation` was given this treatment and the refusal was left
+ * as it was, which is how a form ends up announcing its successes and not its failures.
+ *
+ * EACH ENTRY IS A LINK TO THE FIELD. The message is the link text rather than a field
+ * name followed by a message, because the messages here were written to be read by the
+ * person who tripped over them — "Tell us what to call you, a first name is enough" says
+ * more than "Your name: required". Pressing one lands on the control, which is what
+ * turns a list of complaints into a way through the form.
+ *
+ * The anchors are `#<key>`, and the key is the schema's. That holds because `Field`
+ * already renders `id={key}` and `Group` now takes a `name` for the grids whose error
+ * belongs to the set rather than to a box — tests/intakeErrors.test.ts asserts that every
+ * key either schema can refuse has something on the page with that id, which is the only
+ * reason these links can be trusted to land anywhere.
+ */
+/**
+ * Move the reader to the summary when there is one, and the reason this is a function.
+ *
+ * IT WAS INLINE IN THE EFFECT AND THE TEST FOR IT WAS A LIE. The rule said "the summary
+ * moves focus to itself", and it was a grep for `.focus()` in the component's source —
+ * so when the sabotage pass changed the effect to `if (false && bad) box.focus()`, the
+ * call was still there in the text and the rule stayed GREEN while the behaviour it
+ * names was gone. A rule that cannot fail is the same thing as no rule, and this file
+ * is full of comments about mechanisms that were present, correct and never reached.
+ *
+ * Vitest runs here with `environment: 'node'` and no DOM, so a React effect cannot be
+ * made to run in a test. Pulling the decision and the call out together is what makes
+ * it reachable: `tests/intakeErrors.test.ts` hands this a stand-in with a `focus` method
+ * and asserts what it does, for each state a form can be in. That is a real assertion
+ * about behaviour rather than about the presence of a word in a file.
+ */
+export function announceRefusal(
+  result: IntakeState,
+  box: { current: { focus: () => void } | null },
+): void {
+  if (result.state !== 'error') return;
+  box.current?.focus();
+}
+
+export function ErrorSummary({ result }: { result: IntakeState }) {
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // Keyed on the result object, not on a boolean: a second refusal of an
+    // already-refused form is a new thing to say, and a dependency that stays `true`
+    // across both would fire once and then announce nothing ever again.
+    announceRefusal(result, box);
+  }, [result]);
+
+  if (result.state !== 'error') return null;
+
+  /*
+   * ONE ENTRY PER FIELD, not one per message. Zod returns every rule a value broke, so
+   * "x" in the telephone box came back as two — "that looks too short for a number we
+   * could call" and "enter a phone number we can call" — and the list showed two links
+   * to the same box saying nearly the same thing. A summary is a list of what to go and
+   * fix; two lines for one field make it read longer than the form. Joined with a full
+   * stop, which is what `Field` does with the same array underneath the control.
+   */
+  const entries = Object.entries(result.fieldErrors)
+    .filter(([, messages]) => (messages?.length ?? 0) > 0)
+    .map(([key, messages]) => ({ key, message: sentences(messages!) }));
+
+  return (
+    <div
+      ref={box}
+      tabIndex={-1}
+      role="alert"
+      className="error-summary"
+    >
+      <h3 style={{ margin: 0, fontSize: 'var(--step-1)', color: 'var(--crit)' }}>
+        We could not send that
+      </h3>
+      {entries.length > 0 ? (
+        <ul style={{ margin: '.75rem 0 0' }}>
+          {entries.map(({ key, message }) => (
+            <li key={key}>
+              <a href={`#${key}`}>{message}</a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        /*
+         * `.strict()` makes an object-level rejection an everyday outcome and it is the
+         * refusal with no field to point at. Saying so here rather than only under the
+         * button means the reader who has just been moved to the top of the form is not
+         * moved to a heading with nothing under it.
+         */
+        <p style={{ margin: '.75rem 0 0' }}>{result.message}</p>
+      )}
     </div>
   );
 }

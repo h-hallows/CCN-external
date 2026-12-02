@@ -648,6 +648,66 @@ select {
  */
 .section { padding-block: clamp(.5rem, 2.2vw, 2rem); }
 
+/*
+ * THE HALF OF EVERY TEXT PAGE THAT WAS EMPTY PAPER.
+ *
+ * Measured at 1440px on /how-it-works: the wrap is 1152px, the headings run the whole
+ * 1072px of it, and every paragraph under them is 622px, because `--measure` is 66ch and
+ * a 66-character line is the readable one. So 46% of the page was blank on the right,
+ * under headings twice the width of the text they head — which does not read as generous
+ * margins, it reads as a layout that did not finish.
+ *
+ * Narrowing the page was the obvious answer and the wrong one: 66ch is correct and would
+ * still be 622px in a narrower container, so the proportion barely moves and the card
+ * grids lose the width they need. The space is not the problem; nothing being in it is.
+ *
+ * So above 64rem a prose section becomes two columns and the heading moves into the left
+ * one. The reader gets a running index down the side of the page, the text keeps exactly
+ * the measure it had, and the width is used rather than apologised for. Below 64rem the
+ * whole rule is off and the heading sits above its section as before — this is one
+ * layout at one size, not a component with two modes.
+ *
+ * WHAT IS DELIBERATELY EXCLUDED, each for a reason rather than by taste:
+ *  - a section whose own heading is an h1. That is the page's title and belongs across
+ *    the top; `:has(> h2)` is what says so.
+ *  - anything holding a `.grid` or `.chips`. Cards and the nine place names are laid out
+ *    across the full width on purpose, and squeezing them into a right-hand column would
+ *    cost a column of cards to gain a heading nobody needed moved.
+ *  - everything under a portal. Those screens are a console, read at a desk by somebody
+ *    working through a queue, and they are not reading prose.
+ *
+ * No `position: sticky` on the heading, although it is tempting: there are twelve public
+ * routes and a sticky element that behaves oddly on one of them is a bug nobody reports.
+ * If the left rail is ever worth more than a heading in it, that is the version to try.
+ *
+ * `:has()` is the whole mechanism and needs no fallback written: an engine that does not
+ * understand the selector drops the rule, and what is left is the single-column layout
+ * that has been shipping all along.
+ */
+@media (min-width: 64rem) {
+  .section:has(> h2):not(:has(.grid)):not(:has(.chips)) {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    column-gap: 4rem;
+    align-items: start;
+  }
+  .section:has(> h2):not(:has(.grid)):not(:has(.chips)) > h2 {
+    grid-column: 1;
+    /* --step-1 and not --step-2: in the rail it is a signpost beside the text rather
+     * than a banner over it, and at --step-2 a three-word heading wrapped to three
+     * lines in a 15rem column. */
+    font-size: var(--step-1);
+    margin: 0;
+  }
+  .section:has(> h2):not(:has(.grid)):not(:has(.chips)) > :not(h2) {
+    grid-column: 2;
+  }
+  /* The console is not a reading surface. */
+  [data-surface='portal'] .section {
+    display: block;
+  }
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -668,6 +728,49 @@ select {
   text-decoration: none;
 }
 .chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+/*
+ * THE BOX THAT SAYS WHAT CAME BACK, AT THE TOP OF A REFUSED FORM.
+ *
+ * `--crit` for the edge and not for the fill: a panel of red behind a list of links
+ * fails § 1.4.3 for the link text at any fill dark enough to read as an alert, and the
+ * two-pixel rule plus the heading carry the meaning without the page shouting. The
+ * heading is the only thing in `--crit`, which clears 4.5:1 on `--surface`.
+ *
+ * Not colour alone (§ 1.4.1): the heading says "We could not send that" in words, each
+ * entry is a link where nothing else in the form is, and the box takes focus — so the
+ * reader who sees no colour, and the reader who sees no screen, both get it.
+ */
+.error-summary {
+  border: 2px solid var(--crit);
+  border-radius: 6px;
+  padding: 1.1rem 1.25rem 1.25rem;
+  margin: 0 0 2rem;
+  background: var(--surface);
+  max-width: var(--measure);
+}
+.error-summary ul { margin-bottom: 0; }
+.error-summary a { color: var(--crit); }
+
+/*
+ * ROOM ABOVE ANYTHING A FRAGMENT LINK LANDS ON, FOR THE THING THAT NAMES IT.
+ *
+ * Measured by pressing an entry in the summary: focus moved to the right input and the
+ * browser put that input's top edge at exactly 0, which left its own label 28px above
+ * the fold. So the reader who followed "We need your name — the acknowledgement comes
+ * back to a person" arrived at an unlabelled box, and inside a fieldset whose legend was
+ * 96px off the top. The link worked and landed somewhere useless, which is the same
+ * shape of defect as the summary it is part of.
+ *
+ * On the elements that carry an id rather than on `:target`, because focus is moved in
+ * JavaScript as well as by the fragment and `:target` only covers the second.
+ */
+input[id],
+select[id],
+textarea[id],
+fieldset[id] {
+  scroll-margin-top: 5rem;
+}
 
 /*
  * THE TWO-QUESTION PICKER ON `/care`.

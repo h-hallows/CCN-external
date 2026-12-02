@@ -24,8 +24,8 @@
  * planner guessing which of fourteen fields had been refused.
  */
 import {
-  Confirmation, errorsOf, Field, Group, groupErrorId, Honeypot, inputStyle, postIntake,
-  Submit, twoUp, useIntake,
+  Confirmation, ErrorSummary, errorsOf, Field, Group, groupErrorId, Honeypot, inputStyle,
+  postIntake, Submit, twoUp, useIntake,
 } from '@/components/intakeForm';
 import {
   AREA_OPTIONS, CARE_OPTIONS, PARTNER_ROLE_OPTIONS, PARTNER_URGENCY_OPTIONS,
@@ -104,6 +104,12 @@ export function PartnerReferralForm({
       onSubmit={onSubmit}
       style={{ maxWidth: 'var(--measure)' }}
     >
+      {/*
+        * Before the first field, because it is a list of links into the fields and a
+        * reader lands on it. It renders nothing until there is something to say.
+        */}
+      <ErrorSummary result={result} />
+
       <Group
         legend="Who you are"
         hint={you
@@ -209,6 +215,7 @@ export function PartnerReferralForm({
           alignItems: 'flex-start', marginTop: '1.1rem', fontSize: 'var(--step--1)',
         }}>
           <input
+            id="consentNote"
             type="checkbox" name="consentNote" required style={{ marginTop: '.2rem' }}
             aria-describedby={errors.consentNote ? groupErrorId(CONSENT_GROUP) : undefined}
             {...(errors.consentNote ? { 'aria-invalid': true } : {})}

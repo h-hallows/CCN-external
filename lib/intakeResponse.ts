@@ -48,13 +48,32 @@ export function checkbox(value: unknown): boolean {
 }
 
 /**
- * A repeated field as an array, including the case `readBody` cannot see: one key
- * carrying one value is indistinguishable from a text input, so a single ticked box
- * arrives as a string and `z.array(z.string())` refuses it. Ticking one box and ticking
- * two must not be different kinds of thing.
+ * A repeated field as an array, in all three of the shapes a browser can send it.
+ *
+ * TICKING ONE BOX, TICKING TWO, AND TICKING NONE ARE NOT THREE KINDS OF THING. Two keys
+ * arrive as an array. One key carrying one value is indistinguishable from a text input,
+ * so a single ticked box arrives as a string and `z.array(z.string())` refuses it. And
+ * nothing ticked sends no key at all — which this used to pass through as `undefined`,
+ * and that was the third defect of the same shape on /apply.
+ *
+ * What it looked like: an applicant with no JavaScript who ticked nothing was told
+ * `{"areas":["Required"],"languages":["Required"],"specialties":["Required"]}` —
+ * "Required" being Zod's own word for an absent key, naming three things the form does
+ * not call anything. With JavaScript the same press sent `[]`, because `postIntake`'s
+ * callback uses `FormData.getAll`, and the person got the sentences that were written
+ * for them: "Tick at least one area you would genuinely travel to." Two paths through
+ * one form disagreeing about what an untouched group of checkboxes means, and the worse
+ * answer going to the person with the worse connection.
+ *
+ * An absent group is an empty set. There is no third state to confuse it with: a form
+ * cannot say "this group was not rendered", every group on /apply always is, and the
+ * schema is where it is decided whether an empty set is allowed — `areas` and
+ * `languages` carry `.min(1)` and refuse it in words, `specialties` accepts it, which
+ * is the business rule and belongs there rather than here.
  */
 export function many(value: unknown): unknown {
-  return value === undefined ? undefined : (Array.isArray(value) ? value : [value]);
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
 }
 
 /** A short, quotable reference. Enough for the operator to find it, not an id to guess. */

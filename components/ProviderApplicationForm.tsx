@@ -24,8 +24,8 @@
  */
 import { useState } from 'react';
 import {
-  Confirmation, errorsOf, Field, Group, Honeypot, inputStyle, postIntake, Submit, twoUp,
-  useIntake,
+  Confirmation, ErrorSummary, errorsOf, Field, Group, Honeypot, inputStyle, postIntake,
+  Submit, twoUp, useIntake,
 } from '@/components/intakeForm';
 import {
   AREA_OPTIONS, LANGUAGE_OPTIONS, PROVIDER_TYPE_OPTIONS, SPECIALTY_OPTIONS,
@@ -108,6 +108,11 @@ export function ProviderApplicationForm() {
       onSubmit={onSubmit}
       style={{ maxWidth: 'var(--measure)' }}
     >
+      {/*
+        * Before the first field, because it is a list of links into the fields and a
+        * reader lands on it. It renders nothing until there is something to say.
+        */}
+      <ErrorSummary result={result} />
       <Group legend="Who you are">
         <div style={twoUp}>
           <Field id="fullName" label="Your name" errors={errors.fullName}>
@@ -143,27 +148,54 @@ export function ProviderApplicationForm() {
         </div>
 
         {/*
-          * Shown when it is required rather than always. § 1812.528 asks the registry to
-          * inspect the licence itself and note it on the application, so this is the
-          * start of that record — and a field that appears with a reason attached is
-          * answered more often than one that sits there looking optional.
+          * ALWAYS IN THE MARKUP. THIS USED TO BE `{needsLicence ? … : null}`.
+          *
+          * `needsLicence` is driven by the select's `onChange`, so with JavaScript off
+          * it is false for ever and this field was never rendered at all. The schema
+          * refines `type` in ['RN','LVN'] to require `licenseNumber`, so a registered
+          * nurse with no JavaScript filled in the form exactly as it was served to her,
+          * pressed send, and got back
+          *
+          *   {"ok":false,"fieldErrors":{"licenseNumber":
+          *     ["A licence number is required for RN and LVN applications"]}}
+          *
+          * — a refusal naming a field the page had never shown her, with no way through
+          * it on any attempt. Verified by POSTing the form as served, not inferred from
+          * reading this file. The two provider types § 1812.528 cares most about, because
+          * the registry has to inspect the licence itself, were the two that could not
+          * apply.
+          *
+          * It also fixes the other half, which was a problem with JavaScript ON: choosing
+          * "Registered nurse" INSERTED a required field into a form somebody was already
+          * part-way through, announced to nobody. Nothing is inserted now. What changes
+          * with the type is the `required` attribute and one sentence of the hint, and
+          * the hint states the rule whatever is chosen — so the no-JavaScript reader is
+          * told the same thing the select would have told them.
+          *
+          * The docblock this replaces argued that a field appearing with a reason
+          * attached is answered more often than one sitting there looking optional. That
+          * is probably true and it is not worth a door an RN cannot walk through; the
+          * reason is in the hint either way.
           */}
-        {needsLicence ? (
-          <div style={{ marginTop: '1rem' }}>
-            <Field
-              id="licenseNumber" label="Your licence number"
-              hint="Required for an RN or an LVN. We check it against the Board of
-                Registered Nursing or the BVNPT, and we look at the licence itself before
-                you are referred to anyone."
-              errors={errors.licenseNumber}
-            >
-              <input
-                id="licenseNumber" name="licenseNumber" required maxLength={60}
-                autoComplete="off" style={inputStyle(errors.licenseNumber)}
-              />
-            </Field>
-          </div>
-        ) : null}
+        <div style={{ marginTop: '1rem' }}>
+          <Field
+            id="licenseNumber" label="Your licence number"
+            hint={needsLicence
+              ? 'Required, because you have told us you are licensed. We check it '
+                + 'against the Board of Registered Nursing or the BVNPT, and we look at '
+                + 'the licence itself before you are referred to anyone.'
+              : 'Required if you are a registered nurse or a licensed vocational '
+                + 'nurse, and not asked of anyone else. We check it against the Board '
+                + 'of Registered Nursing or the BVNPT, and we look at the licence '
+                + 'itself before you are referred to anyone.'}
+            errors={errors.licenseNumber}
+          >
+            <input
+              id="licenseNumber" name="licenseNumber" required={needsLicence}
+              maxLength={60} autoComplete="off" style={inputStyle(errors.licenseNumber)}
+            />
+          </Field>
+        </div>
       </Group>
 
       {/*
@@ -174,7 +206,7 @@ export function ProviderApplicationForm() {
         * association belongs on the fieldset — see components/intakeForm.tsx.
         */}
       <Group
-        legend="Where you work"
+        legend="Where you work" name="areas"
         hint="Tick everywhere you would genuinely travel to. Nothing here commits you to
           anything — you decide case by case, and declining costs you nothing."
         errors={errors.areas}
@@ -188,7 +220,7 @@ export function ProviderApplicationForm() {
         </div>
       </Group>
 
-      <Group legend="What you speak" errors={errors.languages}>
+      <Group legend="What you speak" name="languages" errors={errors.languages}>
         <div style={{ marginTop: '.6rem' }}>
           <div style={checkRow}>
             {LANGUAGE_OPTIONS.map((l) => (
@@ -199,7 +231,7 @@ export function ProviderApplicationForm() {
       </Group>
 
       <Group
-        legend="What you have done"
+        legend="What you have done" name="specialties"
         hint="Kinds of work, not coursework you have completed. We neither run nor
           record any of that, and there is nowhere in our system to put it."
       >

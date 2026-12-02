@@ -57,7 +57,24 @@ describe('a refusal the visitor can do something about', () => {
 
     const result = await send();
     expect(result.state).toBe('error');
-    expect(result).toMatchObject({ message: expect.stringContaining('notes below') });
+    /*
+     * WHERE THE NOTES ARE, which this used to pin as the literal words "notes below".
+     *
+     * They were never below. Each field's error prints in place, up the form, and on
+     * /enquire after a refusal the first of them rendered 293px ABOVE the top of the
+     * viewport while this sentence sat under the button the reader was still focused on.
+     * The test was asserting the direction was named, not that it was right, so it held
+     * the bug in place rather than catching it.
+     *
+     * `ErrorSummary` gathers them at the top of the form and takes focus. The rule is
+     * that the sentence agrees with that, so the assertion is on both halves: it says
+     * where, and the where is not downwards.
+     */
+    expect(result).toMatchObject({ message: expect.stringContaining('top of the form') });
+    expect(
+      (result as { message: string }).message,
+      'the message sends the reader down the page, and the notes are above',
+    ).not.toMatch(/below/i);
     expect(notes(result)).toHaveLength(2);
     // Each one still reaches the field it belongs to, which is the whole point of the
     // module: a rejected referral used to leave a planner guessing which of fourteen.

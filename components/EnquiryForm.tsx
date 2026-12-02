@@ -22,8 +22,8 @@
  */
 import { usePathname } from 'next/navigation';
 import {
-  Confirmation, errorsOf, Field, Group, Honeypot, inputStyle, postIntake, Submit, twoUp,
-  useIntake,
+  Confirmation, ErrorSummary, errorsOf, Field, Group, Honeypot, inputStyle, postIntake,
+  Submit, twoUp, useIntake,
 } from '@/components/intakeForm';
 import {
   AREA_OPTIONS, CARE_OPTIONS, PAYMENT_OPTIONS, RELATIONSHIP_OPTIONS, URGENCY_OPTIONS,
@@ -91,6 +91,16 @@ export function EnquiryForm({ careType, area }: { careType?: string; area?: stri
       onSubmit={onSubmit}
       style={{ maxWidth: 'var(--measure)' }}
     >
+      {/*
+        * Before the first field, because it is a list of links into the fields and a
+        * reader lands on it. It renders nothing until there is something to say.
+        */}
+      {/*
+        * Before the first field, because it is a list of links into the fields and a
+        * reader lands on it. It renders nothing until there is something to say.
+        */}
+      <ErrorSummary result={result} />
+
       <Group
         legend="What you need"
         hint="If you are not sure yet, say so — most people are not, and it is what the
