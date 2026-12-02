@@ -41,7 +41,13 @@ export interface Opportunity {
 export interface Engagement extends Opportunity {
   outcome: string | null;
   endedOn: string | null;
-  /** The routine, access and preferences the household wrote. Travels with the work. */
+  /**
+   * The routine, access and preferences the household wrote. Travels with the work —
+   * and only with live work.
+   *
+   * Null for a declined referral and for an ended engagement, filtered in the query
+   * rather than at render. It holds the door code.
+   */
   householdProfile: string | null;
 }
 
@@ -63,8 +69,35 @@ const ANSWER_PREFIX = 'Opportunity response:';
 
 async function rows(session: PortalSession, tx: Tx): Promise<Row[]> {
   return tx.query<Row>(
+    /*
+     * `household_profile` IS SELECTED ONLY FOR A LIVE ENGAGEMENT.
+     *
+     * That column holds the door code, the routine, which entrance to use, what not to
+     * talk about and the three-in-the-morning detail. It is the one field a household
+     * writes, and it is written for the person who is actually coming to the house.
+     *
+     * This query selected it for every referral the provider had ever had — no outcome
+     * filter, no end-date filter. So a provider who declined, or whose engagement ended
+     * a year ago, received the door code of a house they will never enter, on every page
+     * load of /pro/engagements. Nothing rendered it outside a live engagement, so it
+     * reached no screen; it crossed the boundary into the server's reply regardless,
+     * which is the part a presentational filter cannot fix.
+     *
+     * `household_profile_for(c.id)` is the filter, and it is in the database rather than
+     * here. Core 0034 revoked SELECT on the column from `ccn_app` outright, so there is
+     * no version of this query that could reach it by accident — which is the point. A
+     * CASE in this file would have been a filter the next query written would not
+     * inherit, and the first draft of this fix was exactly that.
+     *
+     * The rule the function applies: the household that wrote it, a provider engaged on
+     * a case that has not ended, and the operator. So this column is null here for a
+     * declined referral and for a finished engagement, and the row still carries
+     * everything else — the care type, the hours, the date — because the provider's own
+     * referral history is theirs to see.
+     */
     `SELECT r.id AS referral_id, c.id AS case_id, c.care::text AS care, c.schedule,
-            c.hours_per_week, c.starts_on::text, c.needs_profile, c.household_profile,
+            c.hours_per_week, c.starts_on::text, c.needs_profile,
+            household_profile_for(c.id) AS household_profile,
             r.referred_at::text, r.outcome::text AS outcome, c.ended_on::text,
             case_area_for_provider(c.id) AS area,
             (SELECT max(t.at)::text FROM timeline_entries t

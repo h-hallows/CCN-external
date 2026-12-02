@@ -38,7 +38,12 @@ export async function caseProfiles(session: PortalSession): Promise<CaseProfile[
       id: string; care: string; household_profile: string | null;
       primary_provider_id: string | null;
     }>(
-      `SELECT id, care::text AS care, household_profile, primary_provider_id
+      // `household_profile_for(id)`, not the column. Core 0034 revoked SELECT on it from
+      // `ccn_app` — it holds door codes, and a provider who declined or whose
+      // engagement ended could read it straight off the row. One function decides who
+      // may have it, and for a household the answer is always yes for their own case.
+      `SELECT id, care::text AS care, household_profile_for(id) AS household_profile,
+              primary_provider_id
          FROM cases
         WHERE status <> 'ended' AND deleted_at IS NULL
         ORDER BY created_at DESC`,

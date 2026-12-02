@@ -13,7 +13,7 @@
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DbHandle } from '@h-hallows/core/db';
-import { seededDb } from '@h-hallows/core/testing';
+import { insertReferral, seededDb } from '@h-hallows/core/testing';
 import {
   currentOpportunities, engagements, openOpportunities, respondToOpportunity,
 } from '@/lib/opportunities';
@@ -26,6 +26,7 @@ let other: PortalSession;
 let myProviderId: string;
 let otherProviderId: string;
 let caseId: string;
+let engagedCaseId: string;
 let referralId: string;
 
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
@@ -105,6 +106,28 @@ beforeAll(async () => {
              'She would like someone there for breakfast and a walk.',
              'The side gate code is easier than the front door.')
      RETURNING id`, [household.id])).id;
+
+  /*
+   * A second case, engaged. The door code only travels with live work (core 0034), so a
+   * fixture with one unresolved referral cannot test either side of that rule — and the
+   * test that used to assert the profile came through was passing on a referral the
+   * household had not accepted, which is precisely the state it should be withheld in.
+   */
+  const engagedHousehold = await one<{ id: string }>(
+    `INSERT INTO households (display_name, dm_name, cr_area, status)
+     VALUES ('W9 engaged household', 'W9 engaged decision maker', 'brentwood', 'active')
+     RETURNING id`);
+  engagedCaseId = (await one<{ id: string }>(
+    `INSERT INTO cases (household_id, status, care, urgency, schedule, hours_per_week,
+                        starts_on, needs_profile, household_profile)
+     VALUES ($1, 'active', 'companion', 'routine',
+             ARRAY['Tue:PM'], 8, (now() AT TIME ZONE 'America/Los_Angeles')::date,
+             'Company in the afternoons.',
+             'The side gate code is easier than the front door.')
+     RETURNING id`, [engagedHousehold.id])).id;
+  await insertReferral(db, {
+    caseId: engagedCaseId, providerId: myProviderId, outcome: 'engaged',
+  });
 
   const timeline = await one<{ id: string }>(
     `INSERT INTO timeline_entries (case_id, type, author, body, provider_id)
@@ -218,13 +241,61 @@ describe('answering costs the same either way', () => {
 describe('engagements are the provider\'s own record', () => {
   it('lists what they were put forward for, answered or not', async () => {
     const all = await engagements(me);
-    expect(all).toHaveLength(1);
-    expect(all[0]!.answeredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // Two: the open referral this file's fixture makes, and the engaged one added by
+    // the profile tests below. Both belong on /pro/engagements — it is the provider's
+    // own referral history, and a declined or finished one is still theirs to see.
+    expect(all).toHaveLength(2);
+    const open = all.find((e) => e.caseId === caseId)!;
+    expect(open.answeredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it('carries the household profile, which travels with the work', async () => {
+  /*
+   * THE DOOR CODE, and who it reaches. Core 0034.
+   *
+   * `household_profile` holds the gate code, the routine and the three-in-the-morning
+   * detail. This query selected it for every referral the provider had ever had — no
+   * outcome filter, no end-date filter — so a provider who declined, or whose engagement
+   * ended a year ago, received it on every page load. Nothing rendered it outside a live
+   * engagement, so it reached no screen; it crossed the boundary into the server's reply
+   * regardless, which is the part a presentational filter cannot fix.
+   *
+   * It now comes from `household_profile_for(case_id)`, and SELECT on the column is
+   * revoked from `ccn_app`, so no query written here can reach it by another route.
+   */
+  it('withholds the household profile before the household has engaged them', async () => {
     const all = await engagements(me);
-    expect(all[0]!.householdProfile).toContain('side gate');
+    const open = all.find((e) => e.caseId === caseId)!;
+    expect(open.outcome, 'the fixture referral is no longer open').toBeNull();
+    expect(
+      open.householdProfile,
+      'the door code reached a provider the household has not engaged',
+    ).toBeNull();
+  });
+
+  it('carries it once they are engaged, which is when it travels with the work', async () => {
+    const all = await engagements(me);
+    const live = all.find((e) => e.caseId === engagedCaseId)!;
+    expect(live.outcome).toBe('engaged');
+    expect(live.householdProfile).toContain('side gate');
+  });
+
+  it('withholds it again once the engagement ends', async () => {
+    await db.query(
+      `UPDATE cases SET status = 'ended', ended_on = current_date,
+                        ended_by = 'household', end_reason = 'care_no_longer_needed'
+        WHERE id = $1`, [engagedCaseId]);
+    try {
+      const live = (await engagements(me)).find((e) => e.caseId === engagedCaseId)!;
+      expect(
+        live.householdProfile,
+        'the door code stayed with a provider whose engagement had ended',
+      ).toBeNull();
+    } finally {
+      await db.query(
+        `UPDATE cases SET status = 'active', ended_on = NULL, ended_by = NULL,
+                          end_reason = NULL
+          WHERE id = $1`, [engagedCaseId]);
+    }
   });
 
   it('shows another provider none of it', async () => {
