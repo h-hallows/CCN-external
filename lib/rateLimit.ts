@@ -68,8 +68,32 @@ export async function rateLimit(
     }
     return false;
   } catch (err) {
-    // A rate limiter that fails closed turns a database blip into a lost discharge
-    // enquiry. The downside of failing open is an operator reading a junk form.
+    /*
+     * IT FAILS OPEN, DELIBERATELY, AND THIS IS THE REASONING.
+     *
+     * Every other gate in this system fails closed, and the two sibling comments in core
+     * 0013 and 0027 say so in the same words. This one is the exception, and the reason
+     * is what is on each side of it.
+     *
+     * Failing closed means a database blip turns into a refused enquiry from somebody
+     * arranging care for a parent being discharged on Monday. There is no retry queue
+     * and no second channel on that page; a refusal is a family who called somebody
+     * else. Failing open means an operator reads a junk form, which costs one glance.
+     *
+     * It is also not the only control on this path. The honeypot field and the timing
+     * check in each route run before this, and neither needs the database — so a
+     * database outage does not leave the front door unguarded, it leaves it guarded by
+     * two of three. And the thing being protected is a table nothing computes from: an
+     * `inquiries` row is a note for a human, not a record anything acts on.
+     *
+     * What would change this: a path where an unauthenticated write has a cost beyond an
+     * operator's attention. There is none today, and when one arrives it should get its
+     * own limiter rather than this one's failure direction being reversed underneath the
+     * enquiry form.
+     *
+     * Asserted in tests/intake.test.ts, so the direction is a decision with a test
+     * rather than a line nobody revisits.
+     */
     console.error('[rateLimit] could not check, allowing through', err);
     return false;
   }

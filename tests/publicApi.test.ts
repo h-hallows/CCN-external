@@ -438,13 +438,17 @@ describe('the health route reports configuration by name, never by value', () =>
  * cannot distinguish from a blip also passes silently.
  *
  * `rate_limit_hits` has forced row-level security with an operator-only policy, and the
- * insert succeeds only because a plain `getDb()` connection carries operator claims as
- * a startup parameter. Called from inside an `asPortalUser` transaction it would be
- * running as `ccn_app` with a portal subject's claims, the insert would be refused, the
- * catch would swallow the refusal and the limiter would be off — with nothing in the
- * response, the status or the row count to show it.
+ * insert succeeds because the role the application connects as bypasses row-level
+ * security outright — see core INVARIANTS.md I16, which is not the reason this comment
+ * used to give ("carries operator claims as a startup parameter"); the claim is there
+ * too, and it is not what is doing the work.
  *
- * So the rule is that nothing calls it from in there.
+ * Either way the consequence is the same: called from inside an `asPortalUser` or
+ * `withRole` transaction it runs as `ccn_app`, the insert is refused, the catch swallows
+ * the refusal and the limiter is off — with nothing in the response, the status or the
+ * row count to show it. So the rule is that nothing calls it from in there. The intake
+ * writes now drop to `ccn_app` themselves (core 0032), which makes the rule matter more
+ * rather than less: the limiter runs in the route, before the write, outside it.
  */
 describe('the limiter is never called where its own insert would be refused', () => {
   it('no module calls rateLimit inside an asPortalUser callback', () => {
@@ -485,5 +489,45 @@ describe('the limiter is never called where its own insert would be refused', ()
       `the limiter let a sixth submission through: ${statuses.join(', ')}. If the `
       + 'insert into rate_limit_hits is being refused, the fail-open catch hides it.',
     ).toBe(429);
+  });
+
+  it('allows the caller through when it cannot reach its own table', async () => {
+    /*
+     * The fail-open direction, asserted rather than only commented.
+     *
+     * T09 asks for the direction to be decided deliberately and written down. It is, in
+     * a long note above the catch in lib/rateLimit.ts, and the short version is: failing
+     * closed turns a database blip into a refused enquiry from somebody arranging care
+     * for a discharge on Monday, and there is no retry queue on that page. Failing open
+     * costs an operator one glance at a junk form. The honeypot and the timing check run
+     * first and need no database, so an outage leaves the door guarded by two of three.
+     *
+     * Driven by taking the table away, which is the closest reachable thing to the
+     * outage the catch was written for. Restored in `finally` — a renamed table would
+     * make every later limiter test in this process pass for the wrong reason.
+     */
+    const inquiry = ROUTES.find((r) => r.endpoint === '/api/inquiry')!;
+    const ip = nextCaller();
+    const body = {
+      name: 'Dov Rosenthal', phone: '(626) 555-0000', relationship: 'child',
+      careType: 'companion', area: 'bel_air', urgency: 'routine',
+      paymentMethod: 'private', sourcePath: '/enquire',
+    };
+
+    await db.exec(`ALTER TABLE rate_limit_hits RENAME TO rate_limit_hits_hidden`);
+    try {
+      const statuses: number[] = [];
+      for (let i = 0; i < 7; i++) {
+        statuses.push((await inquiry.post!(post(body, ip))).status);
+      }
+      expect(
+        statuses.filter((s) => s === 429),
+        `the limiter refused a caller while its own table was unreachable: ${statuses.join(', ')}`,
+      ).toEqual([]);
+      // And the enquiry was still recorded, which is the point of failing open.
+      expect(statuses.every((s) => s === 202), statuses.join(', ')).toBe(true);
+    } finally {
+      await db.exec(`ALTER TABLE rate_limit_hits_hidden RENAME TO rate_limit_hits`);
+    }
   });
 });

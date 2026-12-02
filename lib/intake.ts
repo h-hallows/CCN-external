@@ -9,9 +9,28 @@
  * Nothing here may touch `referrals`, `timeline_entries` or `disclosures`. A test
  * asserts it statically, and in deployment the web project's database role does not
  * hold the privilege either (architecture spec § 4).
+ *
+ * AND THEY RUN AS `ccn_app`, WHICH THEY DID NOT.
+ *
+ * These three are the only writes an unauthenticated person on the public internet can
+ * reach. Every portal path in this application drops to `ccn_app` through
+ * `asPortalUser`; these used the raw `getDb()` handle, so the least trusted caller in
+ * the system ran with the most privilege in it — as the table owner, with forced
+ * row-level security not applying to it.
+ *
+ * They could not do otherwise until core 0032. `inquiries` and `provider_applications`
+ * carried an operator policy and a partner-insert policy and nothing an anonymous caller
+ * could use, so dropping the role would have refused the enquiry. 0032 gives a claimless
+ * caller — somebody signed in to nothing — insert and no select on exactly those two
+ * tables, with `household_id`, `partner_id` and the handling fields required to be
+ * empty.
+ *
+ * No select is why the ids are generated here rather than returned. That was already
+ * true of the partner path for a different reason, recorded below, and is now true of
+ * all three.
  */
 import { randomUUID } from 'node:crypto';
-import { getDb } from '@h-hallows/core/db';
+import { getDb, withRole } from '@h-hallows/core/db';
 import { asPortalUser } from './portalDb';
 import type { PortalSession } from './session';
 import type {
@@ -24,40 +43,41 @@ const blank = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 const nullIfUnsure = (v: string) => (v === 'not_sure' ? null : v);
 
 export async function recordInquiry(input: InquiryInput): Promise<string> {
-  const { query } = await getDb();
-  const [row] = await query<{ id: string }>(
+  // Generated, not returned: core 0032 gives the front door insert and no select, so
+  // `RETURNING id` would be refused — and refused as "new row violates row-level
+  // security policy", which points at the WITH CHECK and is the wrong place to look.
+  const id = randomUUID();
+  const handle = await getDb();
+  await withRole(handle, 'ccn_app', null, (tx) => tx.query(
     `INSERT INTO inquiries
-       (name, phone, email, relationship, care_type, area, pattern_note, start_note,
+       (id, name, phone, email, relationship, care_type, area, pattern_note, start_note,
         urgency, payment_method, message, source_path)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-     RETURNING id`,
+     VALUES ($13,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [
       input.name.trim(), input.phone.trim(), blank(input.email), input.relationship,
       nullIfUnsure(input.careType), input.area, blank(input.patternNote),
       blank(input.startNote), input.urgency, nullIfUnsure(input.paymentMethod),
-      blank(input.message), input.sourcePath,
+      blank(input.message), input.sourcePath, id,
     ],
-  );
-  if (!row) throw new Error('inquiry was not recorded');
-  return row.id;
+  ));
+  return id;
 }
 
 export async function recordApplication(input: ProviderApplicationInput): Promise<string> {
-  const { query } = await getDb();
-  const [row] = await query<{ id: string }>(
+  const id = randomUUID();
+  const handle = await getDb();
+  await withRole(handle, 'ccn_app', null, (tx) => tx.query(
     `INSERT INTO provider_applications
-       (full_name, phone, email, type, license_number, areas, languages, specialties,
+       (id, full_name, phone, email, type, license_number, areas, languages, specialties,
         experience_note, message)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-     RETURNING id`,
+     VALUES ($11,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [
       input.fullName.trim(), input.phone.trim(), input.email.trim(), input.type,
       blank(input.licenseNumber), input.areas, input.languages, input.specialties,
-      blank(input.experienceNote), blank(input.message),
+      blank(input.experienceNote), blank(input.message), id,
     ],
-  );
-  if (!row) throw new Error('application was not recorded');
-  return row.id;
+  ));
+  return id;
 }
 
 /**
@@ -135,8 +155,10 @@ export async function recordPartnerReferral(
     return id;
   }
 
-  // Nobody signed in. The public path, unattributed, as before.
-  const { query } = await getDb();
-  await query(INSERT, [...values, null, id]);
+  // Nobody signed in. The public path, unattributed — and as `ccn_app` with no claim
+  // since core 0032, which is what the other two now do as well.
+  const handle = await getDb();
+  await withRole(handle, 'ccn_app', null, (tx) =>
+    tx.query(INSERT, [...values, null, id]));
   return id;
 }

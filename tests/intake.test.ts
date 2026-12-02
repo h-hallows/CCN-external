@@ -323,3 +323,73 @@ describe('§ 10 — no code path from the front door reaches the compliance reco
     }
   });
 });
+
+/**
+ * The three public writes drop the role, and a source rule is the only way to say so.
+ *
+ * They used the raw `getDb()` handle, so the one path an unauthenticated stranger
+ * reaches ran as the table owner — and core 0032 gave it a policy to run under instead.
+ *
+ * WHY THIS IS A SOURCE TEST AND NOT A BEHAVIOURAL ONE. The role the application connects
+ * as bypasses row-level security outright (core INVARIANTS.md I16), so an insert made on
+ * the owner's handle and an insert made under `withRole(..., 'ccn_app', …)` both succeed
+ * today, and no assertion about rows can tell them apart. The difference only becomes
+ * visible the day the application is given a role the policies constrain — which is
+ * exactly when a regression here would stop being invisible and start being an outage on
+ * the enquiry form. So the shape is pinned now, while it costs nothing.
+ */
+describe('the public write paths run as ccn_app', () => {
+  const source = readFileSync(join(process.cwd(), 'lib/intake.ts'), 'utf8')
+    // Comments first. The explanation above `recordInquiry` names `getDb()` as the thing
+    // it stopped using, and a scan over raw source reads that as the violation. Seventh
+    // time this trap has been hit in this project.
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+  it('inserts only inside a withRole or asPortalUser callback', () => {
+    /*
+     * Every INSERT in the file, and what encloses it. A bare `handle.query(\`INSERT`
+     * would be the regression, and it is the shape the file had before T09.
+     */
+    const inserts = [...source.matchAll(/INSERT\s+INTO\s+(\w+)/gi)].map((m) => m[1]!);
+    expect(inserts.length, 'no inserts found; this test is scanning the wrong file')
+      .toBeGreaterThan(0);
+    for (const table of inserts) {
+      expect(['inquiries', 'provider_applications'],
+        `lib/intake.ts writes to ${table}, which is not a front-door table`)
+        .toContain(table);
+    }
+
+    const bare = [...source.matchAll(/(?:await\s+)?(?:handle|db)\.query\s*\(\s*`\s*INSERT/gi)];
+    expect(
+      bare.map((m) => m[0]),
+      'an insert on the raw handle: the public write paths must drop to ccn_app through '
+      + 'withRole, or write as the signed-in partner through asPortalUser',
+    ).toEqual([]);
+  });
+
+  it('names ccn_app explicitly, and never the operator', () => {
+    const roles = [...source.matchAll(/withRole\(\s*\w+\s*,\s*'([a-z_]+)'/g)].map((m) => m[1]!);
+    expect(roles.length, 'no withRole calls found in lib/intake.ts').toBeGreaterThan(0);
+    for (const role of roles) {
+      expect(role, 'a public write path asserting the operator role').toBe('ccn_app');
+    }
+    // And no claim. A front-door caller is somebody signed in to nothing; core 0032's
+    // policies are keyed on `current_role_name() IS NULL`, so a claim would refuse them.
+    const claims = [...source.matchAll(/withRole\(\s*\w+\s*,\s*'ccn_app'\s*,\s*([^,]+),/g)]
+      .map((m) => m[1]!.trim());
+    for (const claim of claims) {
+      expect(claim, 'a front-door write asserting a claim; 0032 requires none').toBe('null');
+    }
+  });
+
+  it('generates its reference ids rather than asking for them back', () => {
+    /*
+     * 0032 gives the front door insert and no select, so `INSERT ... RETURNING` is
+     * refused — and refused as "new row violates row-level security policy", which
+     * points at the WITH CHECK and is the wrong place to look. That trap has been hit
+     * twice here already, which is why it is a test and not a comment.
+     */
+    expect(source).not.toMatch(/RETURNING/i);
+    expect(source).toMatch(/randomUUID\(\)/);
+  });
+});
