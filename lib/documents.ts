@@ -24,7 +24,8 @@
  * absence reads as a gap and not as "you have no invoices".
  */
 import {
-  NURSES_REGISTRY_DISCLOSURE, ORAL_DISCLOSURE, WRITTEN_STATEMENT, COMPLAINT_CONTACTS_DOCUMENT,
+  NURSES_REGISTRY_DISCLOSURE, ORAL_DISCLOSURE, WRITTEN_STATEMENT,
+  WRITTEN_STATEMENT_MIN_POINT, COMPLAINT_CONTACTS_DOCUMENT,
   isDeliverable, type StatutoryText,
 } from '@/content/statutory';
 import { asPortalUser } from './portalDb';
@@ -49,6 +50,19 @@ export interface PortalDocument {
    * screen must not render the body when this is false — see the note on `doc` below.
    */
   deliverable: boolean;
+  /**
+   * The minimum type size the statute sets, in points, or null where it sets none.
+   *
+   * § 1812.5095(f) requires the written statement in type no smaller than 10 point.
+   * `.statutory-written-statement` in globals.css declares 11pt for exactly that — and
+   * was applied by no component, while the panel that renders this text used
+   * `var(--step--1)`, a fluid relative size that can resolve to anything. The test
+   * asserting the 10pt rule asserted a CSS declaration nothing used.
+   *
+   * So the requirement travels with the document rather than being remembered at the
+   * render site, and the screen picks the class off this.
+   */
+  minPoint: number | null;
 }
 
 export interface CaseDocuments {
@@ -113,6 +127,16 @@ function doc(
     key, label, plainly, state, on, version, deliverable,
     citation: source.citation,
     text: deliverable ? source.text : '',
+    /*
+     * The one text with a statutory minimum, identified by the text itself.
+     *
+     * Keyed on the citation first, which was wrong: the oral disclosure is also
+     * § 1812.5095(f), so both documents came back with a minimum and the test caught it.
+     * The minimum is a property of the WRITTEN statement — the subsection requires the
+     * statement be mailed in type no smaller than ten point, and says nothing about the
+     * type size of something said aloud.
+     */
+    minPoint: source === WRITTEN_STATEMENT ? WRITTEN_STATEMENT_MIN_POINT : null,
   };
 }
 

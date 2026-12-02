@@ -92,11 +92,26 @@ export default async function Documents() {
                     <summary style={{ cursor: 'pointer', fontSize: 'var(--step--1)' }}>
                       Read it
                     </summary>
-                    <div style={{
-                      marginTop: '.75rem', padding: '1rem',
-                      border: '1px solid var(--line)', background: 'var(--surface)',
-                      whiteSpace: 'pre-wrap', fontSize: 'var(--step--1)',
-                    }}>
+                    {/*
+                      * `.statutory-written-statement` where the statute sets a minimum
+                      * point size, and the fluid scale everywhere else.
+                      *
+                      * § 1812.5095(f) requires the written statement in type no smaller
+                      * than 10 point. That class declares 11pt and was applied by
+                      * nothing — this panel used `var(--step--1)`, which is relative to
+                      * a fluid root and can resolve below ten points on a small screen
+                      * or under a user's own font settings. An absolute pt size is the
+                      * only kind that satisfies a statute written in points.
+                      */}
+                    <div
+                      className={d.minPoint ? 'statutory-written-statement' : undefined}
+                      style={{
+                        marginTop: '.75rem', padding: '1rem',
+                        border: '1px solid var(--line)', background: 'var(--surface)',
+                        whiteSpace: 'pre-wrap',
+                        ...(d.minPoint ? {} : { fontSize: 'var(--step--1)' }),
+                      }}
+                    >
                       {d.text}
                     </div>
                     <p className="label" style={{ marginTop: '.5rem' }}>

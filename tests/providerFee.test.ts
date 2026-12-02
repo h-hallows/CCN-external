@@ -25,7 +25,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as ReactRuntime from 'react';
 import type { DbHandle } from '@h-hallows/core/db';
-import { seededDb } from '@h-hallows/core/testing';
+import { insertHistoricalFeeSchedule, seededDb } from '@h-hallows/core/testing';
 import { ROOT, code, rel } from './importGraph';
 import { NO_FEE_TO_YOU } from '@/lib/proState';
 
@@ -131,14 +131,19 @@ beforeAll(async () => {
   const next = await one<{ v: string }>(
     `SELECT (coalesce(max(version), 0) + 1)::text AS v FROM fee_schedules`);
   nurseScheduleVersion = Number(next.v);
-  const schedule = await one<{ id: string }>(
-    `INSERT INTO fee_schedules
-       (version, max_fee_pct, payment_terms, body, posted_at, effective_from)
-     VALUES ($1, 27.5, 'Invoiced to the household monthly, due in fourteen days.',
-             'The registry charges the household and never the provider.',
-             now() - interval '30 days',
-             (now() AT TIME ZONE 'America/Los_Angeles')::date - 10)
-     RETURNING id`, [nurseScheduleVersion]);
+  // Posted a month ago and effective ten days ago, which is what a schedule a provider
+  // was actually given looks like. Core 0035 derives `posted_at := now()`, so a history
+  // can only be built through the helper that stands the guard down — see
+  // insertHistoricalFeeSchedule.
+  const scheduleId = await insertHistoricalFeeSchedule(db, {
+    version: nurseScheduleVersion,
+    maxFeePct: 27.5,
+    paymentTerms: 'Invoiced to the household monthly, due in fourteen days.',
+    body: 'The registry charges the household and never the provider.',
+    postedDaysAgo: 30,
+    effectiveInDays: -10,
+  });
+  const schedule = { id: scheduleId };
   await db.query(
     `INSERT INTO fee_schedule_deliveries
        (schedule_id, provider_id, delivered_at, before_interview, delivered_by)

@@ -88,11 +88,27 @@ beforeAll(async () => {
   alternateId = (await one<{ id: string }>(
     `SELECT id FROM providers WHERE full_name = 'Grace Okonkwo'`)).id;
 
+  /*
+   * `referred`, not `active`, and California's date rather than the server's.
+   *
+   * Core 0036 refuses a transition into `active` on a case with no disclosures at all —
+   * I3 makes the disclosure the precondition for the referral, so a case with none has
+   * never been referred to anybody, and this fixture inserted one directly as `active`.
+   *
+   * It has to stay out of `active` for a second reason, which is the state this file
+   * actually tests: the primary here is an RN, so core 0027 arms the § 1812.533(b)(4)
+   * residence disclosure, and the documents test below asserts that panel reads `due`.
+   * An armed, undelivered disclosure is exactly what `assert_nurse_disclosure` refuses
+   * `active` for — so "active with the nurse disclosure outstanding" is not a state the
+   * registry can be in, and a fixture asserting the portal's rendering of `due` has to
+   * be a case that has not started. Which is what `referred` means.
+   */
   caseId = (await one<{ id: string }>(
     `INSERT INTO cases (household_id, status, care, urgency, schedule, hours_per_week,
                         starts_on, primary_provider_id, alternate_provider_ids)
-     VALUES ($1, 'active', 'companion', 'routine',
-             ARRAY['Mon:AM','Tue:AM','Wed:PM'], 18, current_date,
+     VALUES ($1, 'referred', 'companion', 'routine',
+             ARRAY['Mon:AM','Tue:AM','Wed:PM'], 18,
+             (now() AT TIME ZONE 'America/Los_Angeles')::date,
              $2, ARRAY[$3]::uuid[])
      RETURNING id`, [household.id, primaryId, alternateId])).id;
 
@@ -756,5 +772,39 @@ describe('files shared with the family', () => {
     // No hand-written ownership check: the policy decides, and a second check here
     // would be a second answer to drift from the first.
     expect(route).not.toMatch(/household_id\s*=|WHERE .*visible_to_subject/);
+  });
+});
+
+/**
+ * `minPoint` reaches the screen, which is what makes the § 1812.5095(f) type size real.
+ *
+ * `.statutory-written-statement` declares 11pt in globals.css and was applied by no
+ * component, while the panel a household reads the statement in used `var(--step--1)` —
+ * relative to a fluid root, and able to resolve below ten points. The test asserting the
+ * 10pt rule was asserting a declaration nothing used.
+ *
+ * A source test says a class is applied somewhere. This says the document carries the
+ * requirement, which is what the class is chosen from, so a second surface rendering the
+ * same text cannot forget it.
+ */
+describe('§ 1812.5095(f) — the type size travels with the document', () => {
+  it('sets minPoint on the written statement and on nothing else', async () => {
+    const [docs] = await caseDocuments(ours);
+    expect(docs, 'the fixture produced no documents').toBeTruthy();
+
+    // By key, not by citation: the oral disclosure is § 1812.5095(f) as well, so the
+    // citation names two documents and the first version of this test picked the wrong
+    // one. The subsection sets a type size for the written statement only.
+    const written = docs!.documents.find((d) => d.key.endsWith('-written'));
+    expect(written, 'no written statement on this case').toBeTruthy();
+    expect(written!.minPoint, 'the written statement carries no minimum type size')
+      .toBe(10);
+
+    for (const other of docs!.documents.filter((d) => d !== written)) {
+      expect(
+        other.minPoint,
+        `${other.citation} carries a minimum type size the statute does not set`,
+      ).toBeNull();
+    }
   });
 });

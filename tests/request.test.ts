@@ -81,7 +81,23 @@ beforeAll(async () => {
      RETURNING id`);
   const kase = await one<{ id: string }>(
     `INSERT INTO cases (household_id, status, care, urgency)
-     VALUES ($1, 'active', 'companion', 'routine') RETURNING id`, [household.id]);
+     VALUES ($1, 'matching', 'companion', 'routine') RETURNING id`, [household.id]);
+  /*
+     * CORE 0036: A CASE CANNOT BE BORN ACTIVE.
+     *
+     * `assert_nurse_disclosure` refuses a transition into `active` on a case with no
+     * disclosures at all, because I3 makes the disclosure the precondition for the
+     * referral and `active` follows `referred` — a case with none has never been
+     * referred to anybody. This fixture inserted one directly as `active`, which is a
+     * state production cannot produce.
+     *
+     * `referred` is the honest status for a case whose fixture creates a referral
+     * immediately afterwards, and nothing in this file depends on `active`: every
+     * portal read it exercises is scoped by `status <> 'ended'`.
+   *
+   * `matching` here rather than `referred`: this file's subject is the bench and the
+   * request, which is the stage BEFORE a referral exists. The case never had one.
+   */
 
   ours = await makeHousehold('w6-ours@example.com', household.id);
   theirs = await makeHousehold('w6-theirs@example.com', otherHousehold.id);

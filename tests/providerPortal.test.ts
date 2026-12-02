@@ -16,7 +16,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DbHandle } from '@h-hallows/core/db';
-import { seededDb } from '@h-hallows/core/testing';
+import { insertHistoricalFeeSchedule, seededDb } from '@h-hallows/core/testing';
 import { filedDocuments } from '@/lib/documents';
 import {
   credentialStanding, providerSelf, saveAvailability, saveLimits, savePhoto,
@@ -408,12 +408,19 @@ describe('the fee schedule and its seven-day embargo', () => {
   });
 
   it('keeps prior versions, so the terms at the time are still knowable', async () => {
-    const older = await one<{ id: string }>(
-      `INSERT INTO fee_schedules (version, max_fee_pct, payment_terms, body,
-                                  posted_at, effective_from)
-       VALUES (9000, 12, 'Net 30', 'An older schedule.',
-               now() - interval '60 days', current_date - 30)
-       RETURNING id`);
+    // A superseded schedule: posted two months ago, effective a month ago. Core 0035
+    // derives `posted_at := now()`, so a history can only be built through the helper
+    // that stands the guard down — see insertHistoricalFeeSchedule.
+    const older = {
+      id: await insertHistoricalFeeSchedule(db, {
+        version: 9000,
+        maxFeePct: 12,
+        paymentTerms: 'Net 30',
+        body: 'An older schedule.',
+        postedDaysAgo: 60,
+        effectiveInDays: -30,
+      }),
+    };
     await db.query(
       `INSERT INTO fee_schedule_deliveries
          (provider_id, schedule_id, delivered_at, delivered_by, before_interview)

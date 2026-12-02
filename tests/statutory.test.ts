@@ -22,6 +22,25 @@ import { contactLine, LEGAL_NAME, legalNameResolved } from '@/lib/brand';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
+/*
+ * WHAT A TEST IN THIS REPOSITORY CAN AND CANNOT CHECK ABOUT A VERBATIM TEXT.
+ *
+ * `ORAL_VERBATIM` and `WRITTEN_VERBATIM` are second copies of the strings under test,
+ * maintained in the same repository by the same hand. An edit to the content module and
+ * to the copy passes, so the comparison cannot catch a wrong transcription — which is
+ * the only failure that matters for a text the statute fixes. It catches an accidental
+ * edit to one of the two, which is worth something and is not what the test's name
+ * implied.
+ *
+ * The transcription itself is checked by counsel. COUNSEL.md question 8 blocks delivery
+ * of the two drafts, and `isDeliverable` refuses to render them — that is the control,
+ * and no assertion here substitutes for it.
+ *
+ * What these DO check, and what is worth checking: the phrases § 1812.5095(f) quotes
+ * verbatim are present; the legal name is interpolated rather than written in, so a
+ * trading name decision cannot leave a stale name in a statutory text; and the status
+ * is `statute` rather than `draft`, which is what makes the text deliverable at all.
+ */
 const ORAL_VERBATIM =
   `${LEGAL_NAME} is not the employer of the domestic worker it `
   + 'referred to you. Depending on your arrangement with the domestic worker, you may '
@@ -154,11 +173,57 @@ describe('point sizes are absolute, not inherited', () => {
   const css = read('../app/globals.css');
 
   it('the written statement is at least 10 point — § 1812.5095(f)', () => {
+    /*
+     * EVERY block for the selector, not the first one found.
+     *
+     * There are two — the screen rule and the one inside the print media query — and a
+     * single `exec` finds whichever comes first. A sabotage that removed `font-size`
+     * from the screen rule left this green on the print rule, which is the statute
+     * holding on paper and not on the screen a household reads it on.
+     */
     expect(WRITTEN_STATEMENT_MIN_POINT).toBe(10);
-    const match = /\.statutory-written-statement\s*\{[^}]*font-size:\s*(\d+)pt/.exec(css);
-    expect(match, 'no absolute pt size declared for the written statement').toBeTruthy();
-    expect(Number(match![1])).toBeGreaterThanOrEqual(WRITTEN_STATEMENT_MIN_POINT);
+    const blocks = [...css.matchAll(/\.statutory-written-statement\s*\{([^}]*)\}/g)]
+      .map((m) => m[1]!);
+    expect(blocks.length, 'no rule for .statutory-written-statement at all')
+      .toBeGreaterThan(0);
+    for (const block of blocks) {
+      const size = /font-size:\s*(\d+)pt/.exec(block);
+      expect(size, `a .statutory-written-statement block declares no pt size: ${block.trim()}`)
+        .toBeTruthy();
+      expect(Number(size![1])).toBeGreaterThanOrEqual(WRITTEN_STATEMENT_MIN_POINT);
+    }
   });
+
+  it('and something applies that class, which nothing did', () => {
+    /*
+     * THE RULE EXISTED AND WAS USED BY NOTHING.
+     *
+     * The assertion above is about a CSS declaration. `.statutory-written-statement`
+     * appeared in globals.css, declared 11pt, and no component referenced it — while
+     * the panel that actually renders the written statement to a household used
+     * `var(--step--1)`, which is relative to a fluid root and can resolve below ten
+     * points. So the test passed and the statute did not hold, which is the shape this
+     * file exists to catch and did not.
+     *
+     * Stated as a search over the rendering surfaces rather than as a snapshot: the
+     * question is whether anything applies it, and the answer must not depend on which
+     * file it is applied in.
+     */
+    const SURFACES = [
+      '../app/(client)/portal/documents/page.tsx',
+      '../app/(provider)/pro/documents/page.tsx',
+      '../components/StatutoryFooter.tsx',
+    ];
+    const applied = SURFACES.filter((f) =>
+      read(f).replace(/\/\*[\s\S]*?\*\//g, '').includes('statutory-written-statement'));
+    expect(
+      applied,
+      'globals.css declares .statutory-written-statement and no component applies it, '
+      + 'so the § 1812.5095(f) point size is a rule nothing uses',
+    ).not.toEqual([]);
+  });
+
+
 
   it('the footer is at least 6 point — § 1812.5095(h)', () => {
     const match = /\.statutory\s*\{[^}]*font-size:\s*(\d+)pt/.exec(css);
@@ -238,6 +303,62 @@ describe('a draft never reaches a reader', () => {
         /d\.deliverable|isDeliverable\(/.test(src),
         `${file} renders a statutory body without checking it may be shown`,
       ).toBe(true);
+    }
+  });
+});
+
+/**
+ * The phrases the statute fixes, and the properties a repository CAN check.
+ *
+ * § 1812.5095(f) quotes two sentences verbatim. Those are the fragments a transcription
+ * error would break, and unlike a whole-string comparison against a copy in this
+ * repository they are fixed by the statute rather than by this file.
+ */
+describe('the statutory texts, by what is actually checkable', () => {
+  it('contains the sentence § 1812.5095(f) quotes about employer responsibilities', () => {
+    for (const text of [ORAL_DISCLOSURE.text, WRITTEN_STATEMENT.text]) {
+      expect(text).toContain('is not the employer of the domestic worker it referred to you');
+    }
+  });
+
+  it('interpolates the legal name rather than writing one in', () => {
+    /*
+     * The failure this prevents is specific and live: COUNSEL.md question 14 blocks the
+     * trading name, so `LEGAL_NAME` will change. A name written into a statutory text
+     * would go stale there and nowhere else, in the one place where being wrong about
+     * who the registry is matters most — § 1812.533(b)(4) and HSC § 1726(b) are both
+     * about the name.
+     */
+    const sources = [
+      read('../content/statutory/oral-disclosure.ts'),
+      read('../content/statutory/written-statement.ts'),
+    ];
+    for (const src of sources) {
+      expect(src).toContain('LEGAL_NAME');
+      expect(src, 'a statutory text starts with a literal name').not.toMatch(
+        /^\s*'[A-Z][a-z]+ (Nursing|Concierge|Registry)/m);
+    }
+    for (const text of [ORAL_DISCLOSURE.text, WRITTEN_STATEMENT.text]) {
+      expect(text.startsWith(LEGAL_NAME), 'the text does not open with the legal name')
+        .toBe(true);
+    }
+  });
+
+  it('marks the two reproduced texts as statute, which is what makes them deliverable', () => {
+    // `status: 'statute'` means nobody may edit it. The drafts are a different status
+    // and `isDeliverable` refuses them — the control for a wrong transcription is
+    // counsel, question 8, not an assertion in this file.
+    expect(ORAL_DISCLOSURE.status).toBe('statute');
+    expect(WRITTEN_STATEMENT.status).toBe('statute');
+    expect(isDeliverable(ORAL_DISCLOSURE)).toBe(true);
+    expect(isDeliverable(WRITTEN_STATEMENT)).toBe(true);
+  });
+
+  it('keeps the drafts undeliverable, which is the control the comparison is not', () => {
+    for (const draft of [NURSES_REGISTRY_DISCLOSURE, PROVIDER_NOTICE]) {
+      expect(draft.status, `${draft.citation} is no longer a draft — has counsel signed it off?`)
+        .toBe('draft');
+      expect(isDeliverable(draft)).toBe(false);
     }
   });
 });

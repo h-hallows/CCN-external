@@ -98,10 +98,18 @@ beforeAll(async () => {
     `INSERT INTO households (display_name, dm_name, cr_area, status)
      VALUES ('W9 fixture household', 'W9 decision maker', 'brentwood', 'active')
      RETURNING id`);
+  /*
+   * `referred`, not `active`. Core 0036 refuses a transition into `active` on a case
+   * with no disclosures at all — I3 makes the disclosure the precondition for the
+   * referral, and `active` follows `referred`, so a case with none has never been
+   * referred to anybody. This fixture inserted one directly as `active`, which is a
+   * state production cannot produce, and `referred` is what a case with an unresolved
+   * referral on it actually is.
+   */
   caseId = (await one<{ id: string }>(
     `INSERT INTO cases (household_id, status, care, urgency, schedule, hours_per_week,
                         starts_on, needs_profile, household_profile)
-     VALUES ($1, 'active', 'companion', 'routine',
+     VALUES ($1, 'referred', 'companion', 'routine',
              ARRAY['Mon:AM','Wed:AM'], 12, current_date + 7,
              'She would like someone there for breakfast and a walk.',
              'The side gate code is easier than the front door.')
@@ -120,7 +128,7 @@ beforeAll(async () => {
   engagedCaseId = (await one<{ id: string }>(
     `INSERT INTO cases (household_id, status, care, urgency, schedule, hours_per_week,
                         starts_on, needs_profile, household_profile)
-     VALUES ($1, 'active', 'companion', 'routine',
+     VALUES ($1, 'referred', 'companion', 'routine',
              ARRAY['Tue:PM'], 8, (now() AT TIME ZONE 'America/Los_Angeles')::date,
              'Company in the afternoons.',
              'The side gate code is easier than the front door.')
@@ -128,6 +136,10 @@ beforeAll(async () => {
   await insertReferral(db, {
     caseId: engagedCaseId, providerId: myProviderId, outcome: 'engaged',
   });
+  // And THEN active, which is the order production uses: the referral writes the
+  // disclosure, and the transition is gated on it. `insertReferral` records the nurse
+  // delivery, so the gate has nothing outstanding to refuse.
+  await db.query(`UPDATE cases SET status = 'active' WHERE id = $1`, [engagedCaseId]);
 
   const timeline = await one<{ id: string }>(
     `INSERT INTO timeline_entries (case_id, type, author, body, provider_id)
