@@ -24,53 +24,163 @@ import { STATUTORY_VERSIONS } from '@h-hallows/core/domain';
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 /*
+/*
  * WHAT A TEST IN THIS REPOSITORY CAN AND CANNOT CHECK ABOUT A VERBATIM TEXT.
  *
- * `ORAL_VERBATIM` and `WRITTEN_VERBATIM` are second copies of the strings under test,
- * maintained in the same repository by the same hand. An edit to the content module and
- * to the copy passes, so the comparison cannot catch a wrong transcription — which is
- * the only failure that matters for a text the statute fixes. It catches an accidental
- * edit to one of the two, which is worth something and is not what the test's name
- * implied.
+ * It used to compare `ORAL_DISCLOSURE.text` and `WRITTEN_STATEMENT.text` against
+ * `ORAL_VERBATIM` and `WRITTEN_VERBATIM` — second copies of the same strings, written in
+ * this file by the same hand on the same afternoon. An edit to the module and to its copy
+ * passed, so the comparison could not catch a wrong transcription, which is the only
+ * failure that matters for a text the statute fixes. The file said exactly that in a
+ * comment and kept comparing anyway, which is the shape of a note standing in for a fix.
  *
- * The transcription itself is checked by counsel. COUNSEL.md question 8 blocks delivery
- * of the two drafts, and `isDeliverable` refuses to render them — that is the control,
- * and no assertion here substitutes for it.
+ * The statute is now held in ONE place: `content/statutory/sources/`, one file per
+ * section, each carrying the Legislative Counsel URL it was transcribed from, the
+ * retrieval date and the amendment note, in the statute's own form — typographic
+ * quotation marks, and "(Name of agency)" where the module interpolates `LEGAL_NAME`.
  *
- * What these DO check, and what is worth checking: the phrases § 1812.5095(f) quotes
- * verbatim are present; the legal name is interpolated rather than written in, so a
- * trading name decision cannot leave a stale name in a statutory text; and the status
- * is `statute` rather than `draft`, which is what makes the text deliverable at all.
+ * That is still a copy; nothing in a repository can be the statute. What changed is that
+ * verifying it is reading one page and comparing two blocks of text, rather than reading
+ * a TypeScript string concatenation and trusting your eye. And the comparison now has a
+ * direction: the module is checked against the transcription, so an edit to the module
+ * alone fails, and an edit to the transcription alone fails too.
+ *
+ * The two differences `asDelivered` accounts for are the agency-name placeholder and the
+ * punctuation form. Everything else must match character for character.
  */
-const ORAL_VERBATIM =
-  `${LEGAL_NAME} is not the employer of the domestic worker it `
-  + 'referred to you. Depending on your arrangement with the domestic worker, you may '
-  + 'have employer responsibilities.';
+const SOURCES = new URL('../content/statutory/sources/', import.meta.url);
 
-const WRITTEN_VERBATIM =
-  `${LEGAL_NAME} is not the employer of the domestic worker it `
-  + 'referred to you. The domestic worker may be your employee or an independent '
-  + 'contractor depending on the relationship you have with him or her. If you direct '
-  + 'and control the manner and means by which the domestic worker performs his or her '
-  + "work you may have employer responsibilities, including employment taxes and "
-  + "workers' compensation, under state and federal law. For additional information "
-  + 'contact your local Employment Development Department and the Internal Revenue '
-  + 'Service.';
+function statute(file: string, marker: string): string {
+  const text = readFileSync(new URL(file, SOURCES), 'utf8');
+  const fence = marker.replace(/[.()[\]]/g, (c) => `\\${c}`);
+  const block = new RegExp(`---BEGIN ${fence}---([\\s\\S]*?)---END ${fence}---`).exec(text);
+  if (!block) throw new Error(`no ${marker} block in content/statutory/sources/${file}`);
+  return block[1]!.trim();
+}
 
-describe('the verbatim statutory texts', () => {
-  it('oral disclosure matches § 1812.5095(f) first paragraph exactly', () => {
-    expect(ORAL_DISCLOSURE.text).toBe(ORAL_VERBATIM);
+/** The statements a subdivision sets out in quotation marks, in the order it prints them. */
+function quoted(block: string): string[] {
+  return [...block.matchAll(/“([\s\S]*?)”/g)].map((m) => m[1]!);
+}
+
+/**
+ * A statutory statement in the form a module may hold it.
+ *
+ * Two substitutions and no others. The statute prints the agency's name as a placeholder
+ * and uses typographic punctuation; the modules interpolate `LEGAL_NAME` and use the
+ * ASCII forms, which is the right call for a string a database stores and a browser
+ * renders in whatever font it has. Anything beyond these two is a transcription
+ * difference and must fail.
+ */
+function asDelivered(statement: string): string {
+  return statement
+    .replace('(Name of agency)', LEGAL_NAME)
+    .replace(/’/g, "'")
+    .replace(/[“”]/g, '"');
+}
+
+describe('the verbatim statutory texts, against the transcribed statute', () => {
+  const f = statute('civ-1812.5095.txt', '(f)');
+  const statements = quoted(f);
+
+  it('transcribes both of the statements § 1812.5095(f) sets out', () => {
+    // Two, in order: the one communicated orally before the referral, and the one
+    // mailed within three business days. A transcription that lost one would otherwise
+    // leave the next two assertions comparing against whichever survived.
+    expect(statements).toHaveLength(2);
+  });
+
+  it('oral disclosure is the first of them, word for word', () => {
+    expect(ORAL_DISCLOSURE.text).toBe(asDelivered(statements[0]!));
     expect(ORAL_DISCLOSURE.status).toBe('statute');
   });
 
-  it('written statement matches § 1812.5095(f) second paragraph exactly', () => {
-    expect(WRITTEN_STATEMENT.text).toBe(WRITTEN_VERBATIM);
+  it('written statement is the second of them, word for word', () => {
+    expect(WRITTEN_STATEMENT.text).toBe(asDelivered(statements[1]!));
     expect(WRITTEN_STATEMENT.status).toBe('statute');
   });
 
-  it('keeps the statutory labels the statute uses, which CCN\'s own copy may not', () => {
-    // § 1812.5095(g) bars CCN from these labels; § 1812.5095(f) requires this sentence.
+  it('keeps the statutory labels the statute uses, which our own copy may not', () => {
+    // § 1812.5095(g) bars the registry from these labels; (f) requires this sentence.
     expect(WRITTEN_STATEMENT.text).toContain('independent contractor');
+    expect(statements[1]).toContain('independent contractor');
+  });
+
+  it('keeps the provenance that makes the transcription checkable at all', () => {
+    /*
+     * Without a URL and a date this is two strings in one repository agreeing with each
+     * other again, which is the arrangement it replaced. Asserted so that dropping the
+     * header is a failing build rather than a tidier file.
+     */
+    for (const file of ['civ-1812.5095.txt', 'civ-1812.524-533.txt']) {
+      const text = readFileSync(new URL(file, SOURCES), 'utf8');
+      expect(text, `${file} names no source`).toContain('leginfo.legislature.ca.gov');
+      expect(text, `${file} records no retrieval date`).toMatch(/Retrieved \d+ \w+ \d{4}/);
+      expect(text, `${file} records no amendment note`).toMatch(/Amended by Stats\./);
+    }
+  });
+
+  it('(f) and (g) share a trigger, which is what reconciles them', () => {
+    /*
+     * The reasoning `written-statement.ts` relies on, asserted instead of asserted in a
+     * comment. (f) mandates a statement containing "independent contractor"; (g) forbids
+     * specifying that a worker is an independent contractor. They are reconcilable
+     * because both subdivisions open on the same condition — so either the referral is
+     * one (f) governs and the wording is mandatory, or it is not and (g) does not reach
+     * it either. If an amendment separates the triggers, this fails, and the superset
+     * posture in README.md has to be argued again.
+     */
+    const TRIGGER = 'An employment agency referring a domestic worker to a job';
+    expect(f.startsWith(TRIGGER), '§ 1812.5095(f) no longer opens on that condition')
+      .toBe(true);
+    expect(statute('civ-1812.5095.txt', '(g)').startsWith(TRIGGER),
+      '§ 1812.5095(g) no longer opens on that condition').toBe(true);
+  });
+});
+
+describe('the Chapter 7 words the residence disclosure borrows', () => {
+  /*
+   * A remediation note recorded that "self-employed" in `nurses-registry-disclosure.ts`
+   * was ours rather than the statute's, and that it should be struck as a § 1812.5095(g)
+   * exposure. § 1812.533(b)(4) does not contain the word — but it does not define the
+   * service either; it incorporates § 1812.524(a), which contains it, and (c) again.
+   * Striking it would have made the draft describe something other than the service
+   * Chapter 7 governs.
+   *
+   * So the word's source is asserted here. If an amendment removes it from § 1812.524,
+   * this fails and the disclosure has to be rewritten — which is the right way round.
+   */
+  it('§ 1812.524 defines the service as a self-employed one, twice', () => {
+    expect(statute('civ-1812.524-533.txt', '1812.524(a)'))
+      .toContain('private duty, self-employed');
+    expect(statute('civ-1812.524-533.txt', '1812.524(c)'))
+      .toContain('a self-employed nurse');
+    expect(NURSES_REGISTRY_DISCLOSURE.text).toContain('self-employed private duty nurse');
+  });
+
+  it("reproduces § 1812.533(b)(4) required content in the statute's own phrases", () => {
+    const b4 = statute('civ-1812.524-533.txt', '1812.533(b)(4)');
+    for (const phrase of ['the services of a home health agency', 'registry only']) {
+      expect(b4, 'the transcription lost a required phrase').toContain(phrase);
+    }
+    expect(NURSES_REGISTRY_DISCLOSURE.text)
+      .toContain('does not perform the services of a home health agency');
+    expect(NURSES_REGISTRY_DISCLOSURE.text).toContain("nurses' registry only");
+  });
+
+  it('§ 1812.524(b) is why which chapter governs is a real question', () => {
+    /*
+     * The textual basis for COUNSEL.md question 20, kept where the suite can see it. A
+     * registry referring for nurses' employment OTHER than private duty nursing must
+     * comply with Chapters 1 and 2 "with respect to those referrals" — which reads as
+     * Chapter 7 governing alone where the referral IS private duty nursing, and so as
+     * § 1812.5095 not reaching it. The build still delivers the superset;
+     * core's `src/domain/disclosurePosture.ts` is where that decision now lives, with
+     * the narrower posture declared beside it so the answer is a one-line change.
+     */
+    const b = statute('civ-1812.524-533.txt', '1812.524(b)');
+    expect(b).toContain('other than private duty nursing');
+    expect(b).toContain('with respect to those referrals');
   });
 });
 

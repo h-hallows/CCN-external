@@ -1,0 +1,45 @@
+Cal. Civ. Code § 1812.5095, subdivisions (f) and (g)
+Amended by Stats. 1994, Ch. 1081, Sec. 1. Effective January 1, 1995.
+
+Retrieved 2 December 2026 from the Legislative Counsel of California:
+https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1812.5095
+
+WHY THIS FILE EXISTS, AND WHAT IT IS NOT.
+
+`tests/statutory.test.ts` used to compare ORAL_DISCLOSURE.text and WRITTEN_STATEMENT.text
+against second copies of those same strings, written in the test file by the same hand on
+the same afternoon. An edit to the module and to its copy passed — so the comparison could
+not catch a wrong transcription, which is the only failure that matters for a text the
+statute fixes. The test said so in a comment and kept comparing anyway.
+
+This is still a copy. Nothing in a repository can be the statute. What it adds is that the
+copy has an origin a person can check: one file, one URL, one retrieval date, the
+amendment note the Legislative Counsel prints, and the statute's own placeholder — the
+agency's name appears as "(Name of agency)" here exactly as it does in the code, rather
+than being interpolated away. Verifying this file is reading one page and comparing two
+blocks of text. Verifying the old arrangement was reading a TypeScript string
+concatenation and trusting your eye.
+
+The text between the markers is reproduced exactly, typographic quotation marks and all.
+Nobody may tidy it: the straight-quote forms the content modules use are the deliberate
+difference and the test accounts for it.
+
+---BEGIN (f)---
+An employment agency referring a domestic worker to a job shall orally communicate to the
+person seeking domestic services the disclosure set forth below prior to the referral of
+the domestic worker the following disclosure statement:
+
+“(Name of agency) is not the employer of the domestic worker it referred to you. Depending on your arrangement with the domestic worker, you may have employer responsibilities.”
+
+Within three business days after the employment agency refers a domestic worker to the
+person seeking domestic services, the following statement printed in not less than
+10-point type shall be mailed to the person seeking domestic services:
+
+“(Name of agency) is not the employer of the domestic worker it referred to you. The domestic worker may be your employee or an independent contractor depending on the relationship you have with him or her. If you direct and control the manner and means by which the domestic worker performs his or her work you may have employer responsibilities, including employment taxes and workers’ compensation, under state and federal law. For additional information contact your local Employment Development Department and the Internal Revenue Service.”
+---END (f)---
+
+---BEGIN (g)---
+An employment agency referring a domestic worker to a job shall not specify that a worker
+is self-employed or an independent contractor in any notice, advertisement, or brochure
+provided to either the worker or the customer.
+---END (g)---

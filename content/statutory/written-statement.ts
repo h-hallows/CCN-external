@@ -8,6 +8,14 @@
  * This text contains "independent contractor" because the statute does. § 1812.5095(g)
  * separately bars CCN from using that label in its own copy — see this directory's
  * README for why both are true at once.
+ *
+ * Both subdivisions have the SAME trigger, which is what reconciles them: (f) and (g)
+ * each begin "An employment agency referring a domestic worker to a job". So either the
+ * referral is one (f) governs, and this text is mandatory wording, or it is not, and (g)
+ * does not reach it either. There is no reading on which reproducing (f) breaches (g).
+ *
+ * Checked against the official text on 2 December 2026 and transcribed into
+ * `sources/civ-1812.5095.txt`, which is what the test now compares it to.
  */
 import { LEGAL_NAME } from '@/lib/brand';
 import type { StatutoryText } from './types';
@@ -16,7 +24,7 @@ export const MIN_POINT_SIZE = 10;
 
 export const WRITTEN_STATEMENT: StatutoryText = {
   VERSION: '1',
-  LAST_REVIEWED: '2026-10-31',
+  LAST_REVIEWED: '2026-12-02',
   status: 'statute',
   citation: 'Cal. Civ. Code § 1812.5095(f)',
   purpose:

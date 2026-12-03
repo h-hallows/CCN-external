@@ -30,7 +30,7 @@ import {
   WRITTEN_STATEMENT_MIN_POINT, COMPLAINT_CONTACTS_DOCUMENT,
   isDeliverable, type StatutoryText,
 } from '@/content/statutory';
-import type { StatutoryDocumentKey } from '@h-hallows/core/domain';
+import { disclosuresFor, type StatutoryDocumentKey } from '@h-hallows/core/domain';
 import { asPortalUser } from './portalDb';
 import type { PortalSession } from './session';
 
@@ -197,30 +197,41 @@ export async function caseDocuments(session: PortalSession): Promise<CaseDocumen
     const entry = byCase.get(row.case_id)
       ?? { caseId: row.case_id, care: row.care, documents: [] };
 
-    entry.documents.push(doc(
-      `${row.id}-oral`,
-      'What we told you on the phone',
-      'The law requires us to say certain things out loud before we refer anyone. '
-      + 'This is that text, so you have it in writing too.',
-      ORAL_DISCLOSURE,
-      'delivered',
-      row.disclosed_at.slice(0, 10),
-      versionOf(row, 'oral', ORAL_DISCLOSURE),
-    ));
-
-    entry.documents.push(doc(
-      `${row.id}-written`,
-      'Your written statement',
-      'The same terms in writing. The law gives us three business days from the '
-      + 'referral to get it to you.',
-      WRITTEN_STATEMENT,
-      row.written_sent_on ? 'delivered' : 'due',
-      row.written_sent_on ?? row.written_due_on,
-      versionOf(row, 'written', WRITTEN_STATEMENT),
-    ));
-
-    if (row.nurse_disclosure_required) {
-      entry.documents.push(doc(
+    /*
+     * WHICH DOCUMENTS, FROM THE ONE PLACE THAT STATES THE POSTURE.
+     *
+     * This read "oral and written always, the Chapter 7 pair if the column says so" —
+     * the superset posture, enacted here and nowhere declared, the same way the console
+     * enacts the other half of it by recording a § 1812.5095(f) disclosure on every
+     * referral. `disclosuresFor` in core is now where that decision lives, with
+     * § 1812.524(b) and COUNSEL.md 20 written at it, so an answer changes one line
+     * rather than being implemented by search.
+     *
+     * The flag is the row's, not the provider's current type: a referral made in March
+     * owes the documents that were due in March.
+     */
+    const panels: Record<StatutoryDocumentKey, PortalDocument | null> = {
+      oral: doc(
+        `${row.id}-oral`,
+        'What we told you on the phone',
+        'The law requires us to say certain things out loud before we refer anyone. '
+        + 'This is that text, so you have it in writing too.',
+        ORAL_DISCLOSURE,
+        'delivered',
+        row.disclosed_at.slice(0, 10),
+        versionOf(row, 'oral', ORAL_DISCLOSURE),
+      ),
+      written: doc(
+        `${row.id}-written`,
+        'Your written statement',
+        'The same terms in writing. The law gives us three business days from the '
+        + 'referral to get it to you.',
+        WRITTEN_STATEMENT,
+        row.written_sent_on ? 'delivered' : 'due',
+        row.written_sent_on ?? row.written_due_on,
+        versionOf(row, 'written', WRITTEN_STATEMENT),
+      ),
+      nurses_registry: doc(
         `${row.id}-nurses-registry`,
         'Nurses’ registry disclosure',
         'Because a nurse is involved, the law requires a separate notice — and it has '
@@ -229,9 +240,8 @@ export async function caseDocuments(session: PortalSession): Promise<CaseDocumen
         row.nurse_disclosure_sent_on ? 'delivered' : 'due',
         row.nurse_disclosure_sent_on,
         versionOf(row, 'nurses_registry', NURSES_REGISTRY_DISCLOSURE),
-      ));
-
-      entry.documents.push(doc(
+      ),
+      complaints: doc(
         `${row.id}-complaints`,
         'Where to complain about a nurse',
         'Who to contact if you have a complaint about licensed nursing care, with '
@@ -240,7 +250,19 @@ export async function caseDocuments(session: PortalSession): Promise<CaseDocumen
         row.complaint_contacts_sent_on ? 'delivered' : 'due',
         row.complaint_contacts_sent_on,
         versionOf(row, 'complaints', COMPLAINT_CONTACTS_DOCUMENT),
-      ));
+      ),
+      /*
+       * Given to the PROVIDER, never to the household, and the footer line is a page
+       * element rather than a delivered document. Present as nulls so that adding a key
+       * to `STATUTORY_VERSIONS` without deciding who receives it does not compile.
+       */
+      provider_notice: null,
+      referral_agency_line: null,
+    };
+
+    for (const key of disclosuresFor(row.nurse_disclosure_required).deliver) {
+      const panel = panels[key];
+      if (panel) entry.documents.push(panel);
     }
 
     byCase.set(row.case_id, entry);

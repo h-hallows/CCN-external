@@ -1,0 +1,33 @@
+Cal. Civ. Code § 1812.524 and § 1812.533 — Chapter 7, Nurses' Registries
+§ 1812.524 — (Amended by Stats. 1990, Ch. 1256, Sec. 9.)
+§ 1812.533 — (Amended by Stats. 1990, Ch. 761, Sec. 2.)
+
+Retrieved 2 December 2026 from the Legislative Counsel of California:
+https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1812.524
+https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1812.533
+
+WHY THIS FILE EXISTS.
+
+`nurses-registry-disclosure.ts` is a draft: § 1812.533(b)(4) states what the disclosure
+must contain and does not supply its wording. Which parts of that draft are the statute's
+and which are ours was, until this file existed, a matter of memory — and the remediation
+notes got it wrong in a way that would have made the document LESS faithful. See the
+comment at the top of that module.
+
+Reproduced exactly, typographic quotation marks and all.
+
+---BEGIN 1812.524(a)---
+“Nursing service” means the assignment of a nurse, as a private duty, self-employed, licensed registered nurse, licensed vocational nurse, or practical nurse to render service to a patient under the direction or supervision of a physician or surgeon registered to practice in this state.
+---END 1812.524(a)---
+
+---BEGIN 1812.524(b)---
+“Nurses’ registry” means a person who engages in the business of obtaining and filling commitments for nursing service. A nurses’ registry which makes or plans to make referrals for nurses’ employment other than private duty nursing shall comply with Chapters 1 (commencing with Section 1812.500) and 2 (commencing with Section 1812.503) of this title with respect to those referrals.
+---END 1812.524(b)---
+
+---BEGIN 1812.524(c)---
+“Private duty nurse” means a self-employed nurse rendering service in the care of either a physically or mentally ill patient under the direction of a physician or surgeon, but who is paid by either the patient or the designated agent of the patient and who accepts the responsibilities of a self-employed private contractor.
+---END 1812.524(c)---
+
+---BEGIN 1812.533(b)(4)---
+No nurses’ registry shall, by its name, advertisement, or any other representation, represent itself to be a home health agency, as defined by subdivision (a) of Section 1727 of the Health and Safety Code, or to perform the services of a home health agency. A nurses’ registry shall provide a written disclosure to each individual receiving nursing services, as defined in subdivision (a) of Section 1812.524, in his or her place of residence stating that it does not perform the services of a home health agency and clearly describing that it is a nurses’ registry only and that any complaints against licensed personnel providing a nursing service shall be brought to the local district attorney and the Department of Consumer Affairs. The address and telephone number of each agency and board to which complaints are required to be submitted shall be provided to all patients prior to the time they are under the care of any nursing services personnel.
+---END 1812.533(b)(4)---
