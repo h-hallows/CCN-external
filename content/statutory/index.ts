@@ -12,7 +12,11 @@ export { PROVIDER_NOTICE } from './provider-notice';
 export {
   REFERRAL_AGENCY_LINE, BUSINESS_CONTACT, MIN_POINT_SIZE as FOOTER_MIN_POINT,
 } from './referral-agency-line';
-export { COMPLAINT_CONTACTS, COMPLAINT_CONTACTS_DOCUMENT, contactsComplete } from './complaint-contacts';
+export {
+  COMPLAINT_CONTACTS, COMPLAINT_CONTACTS_DOCUMENT, contactsComplete,
+  complaintContactsFor, complaintContactsText, countyOf,
+  type ComplaintContact, type County,
+} from './complaint-contacts';
 
 import { ORAL_DISCLOSURE } from './oral-disclosure';
 import { WRITTEN_STATEMENT } from './written-statement';

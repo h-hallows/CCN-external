@@ -69,6 +69,39 @@ jobs:
 
       - run: npm ci
 
+
+      # EVERY RUN IN THIS REPOSITORY WAS RED FROM 17 NOVEMBER TO 2 DECEMBER, and the
+      # reason was one line in package-lock.json.
+      #
+      # `package.json` was bumped through nine core releases. The lockfile's `resolved`
+      # field kept naming the 17 November commit, whose version is 0.1.30, and `npm ci`
+      # obeys the lockfile. So CI installed a core from a fortnight earlier, every run
+      # failed at Typecheck with dozens of missing exports, and the failure named the
+      # symptom rather than the cause. Local runs were green because `npm install` had
+      # updated the tree at some point without rewriting `resolved`.
+      #
+      # This runs BEFORE the lint and the typecheck so the run says what is wrong.
+      # `tests/corePin.test.ts` asserts the same thing, and would have done so four
+      # steps later, after the step that was already failing.
+      - name: The installed core is the pinned core
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const read = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
+            const spec = read("package.json").dependencies["@h-hallows/core"];
+            const want = /#v(\d+\.\d+\.\d+)$/.exec(spec || "");
+            if (!want) { console.error("core is not pinned to a version tag: " + spec); process.exit(1); }
+            const got = read("node_modules/@h-hallows/core/package.json").version;
+            if (got !== want[1]) {
+              console.error("package.json pins core v" + want[1] + " and npm ci installed " + got + ".");
+              console.error("package-lock.json resolves a COMMIT, not a tag. Re-resolve it:");
+              console.error("  npm install \"github:h-hallows/CCN-core#v" + want[1] + "\"");
+              console.error("and commit the lockfile.");
+              process.exit(1);
+            }
+            console.log("ok: core v" + got + ", as pinned");
+          '
+
       # I9 and the forbidden identifiers. The statutory directory is excepted for the
       # statutory phrases only; the advertising bans hold even there.
       - name: Copy lint
@@ -141,12 +174,26 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+
       - name: Record this deploy as an advertisement
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "No DATABASE_URL secret; skipping. Set it so the § 1812.533(c) log is kept."
+            # A GitHub warning annotation, not an echo in a log nobody opens.
+            #
+            # § 1812.533(c) requires a record of every advertisement, correlated to show
+            # the date and the publication, kept one year. A website is an advertisement
+            # and it changes on every deploy, so each deploy made before this secret
+            # exists is a day the trailing-year record cannot answer for — and the
+            # record cannot be reconstructed afterwards, because the thing it records is
+            # that a particular page was published on a particular day.
+            #
+            # It does not fail the run. Failing would stop the deploy over a missing
+            # secret, and a registry whose site cannot be updated is not safer than one
+            # whose advertising log has a gap it can name. The annotation goes on the
+            # run summary, which is where somebody will see it.
+            echo "::warning title=§ 1812.533(c) advertising log::No DATABASE_URL secret, so this deploy was NOT recorded as an advertisement. The trailing-year record has a gap for today, and it cannot be backfilled."
             exit 0
           fi
           node scripts/record-advertisement.mjs --publication website \

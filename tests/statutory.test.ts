@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ALL_STATUTORY_TEXTS, BUSINESS_CONTACT, COMPLAINT_CONTACTS,
-  COMPLAINT_CONTACTS_DOCUMENT, contactsComplete,
+  COMPLAINT_CONTACTS_DOCUMENT, contactsComplete, complaintContactsFor,
+  complaintContactsText, countyOf,
   isDeliverable, NURSES_REGISTRY_DISCLOSURE, ORAL_DISCLOSURE, PROVIDER_NOTICE,
   REFERRAL_AGENCY_LINE, WRITTEN_STATEMENT, WRITTEN_STATEMENT_MIN_POINT,
 } from '@/content/statutory';
@@ -510,5 +511,106 @@ describe('the statutory version map agrees with the texts', () => {
         `no version in core for the ${key} document`,
       ).toBeTruthy();
     }
+  });
+});
+
+/**
+ * The § 1812.533(b)(4) contacts, and the three ways filling them in would have failed.
+ *
+ * They are unfilled, which is counsel's item — a guessed address on a statutory
+ * complaint notice sends a complaint nowhere while looking like it works. What was wrong
+ * was the shape around them, and all three faults were of the same kind: the control
+ * existed and the act of using it would not have reached anybody.
+ */
+describe('the complaint contacts', () => {
+  it('composes the document from the contacts rather than beside them', () => {
+    /*
+     * `COMPLAINT_CONTACTS` was an array nothing rendered and the document's `text` was
+     * an empty string typed in by hand. The household's screen reads the document. So
+     * an operator could have filled in both addresses, watched `contactsComplete()`
+     * return true, and shown a patient a blank panel.
+     */
+    const filled = [
+      { body: 'A body', address: '1 Street, Town, CA 90000', telephone: '(000) 000-0000' },
+      { body: 'Another body', address: '2 Street, Town, CA 90001', telephone: '(000) 000-0001' },
+    ];
+    const text = complaintContactsText(filled);
+    for (const c of filled) {
+      expect(text).toContain(c.body);
+      expect(text).toContain(c.address);
+      expect(text).toContain(c.telephone);
+    }
+  });
+
+  it('composes nothing at all while any contact is incomplete', () => {
+    // Half a notice is the failure this is about. A body with no address is a reader
+    // told where to complain and not how.
+    expect(complaintContactsText([
+      { body: 'A body', address: '', telephone: '(000) 000-0000' },
+    ])).toBe('');
+    expect(complaintContactsText(COMPLAINT_CONTACTS)).toBe('');
+  });
+
+  it('derives both the text and the status in the source, not in the values', () => {
+    /*
+     * ASSERTED AT THE SOURCE BECAUSE THE DATA IS BLANK, AND THAT IS THE WHOLE PROBLEM.
+     *
+     * Two sabotages — putting `text: ''` and `status: 'unfilled'` back as literals —
+     * both stayed GREEN. They had to: the contacts are empty, so the derived values and
+     * the hardcoded ones are identical today. Every behavioural assertion about these
+     * two fields is unreachable until somebody fills the addresses in, which is exactly
+     * the state the faults were introduced in and survived.
+     *
+     * So the derivation itself is the assertion. It is a weaker kind of test and it is
+     * the only kind available here: the composition is checked for real against filled
+     * contacts above, and this stops the composed value being bypassed.
+     */
+    const src = readFileSync(
+      new URL('../content/statutory/complaint-contacts.ts', import.meta.url), 'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+    expect(src, 'the document text is a literal again, not composed from the contacts')
+      .toMatch(/text:\s*complaintContactsText\(/);
+    expect(src, 'the status is a literal again, not derived from the contacts')
+      .toMatch(/status:\s*contactsComplete\(\)\s*\?/);
+  });
+
+  it('derives the status from the contacts, so neither half can be forgotten', () => {
+    expect(contactsComplete()).toBe(false);
+    expect(COMPLAINT_CONTACTS_DOCUMENT.status).toBe('unfilled');
+    expect(isDeliverable(COMPLAINT_CONTACTS_DOCUMENT)).toBe(false);
+    // And the body is withheld regardless, which is the belt to that brace.
+    expect(COMPLAINT_CONTACTS_DOCUMENT.text).toBe('');
+  });
+
+  it('names a district attorney by county, never one for everybody', () => {
+    /*
+     * § 1812.533(b)(4) says "the LOCAL district attorney" — local to the patient's
+     * residence. This file named the County of Los Angeles for every patient. All nine
+     * of core's areas are in that county, so it is right today and silently wrong for
+     * the first household outside it, and `cr_area` is free text precisely so an
+     * operator can record one.
+     */
+    expect(countyOf('brentwood')).toBe('los_angeles');
+    expect(complaintContactsFor('malibu')).not.toBeNull();
+
+    // "Elsewhere in the area" is the operator saying they will write one in.
+    expect(countyOf('other')).toBeNull();
+    expect(complaintContactsFor('other')).toBeNull();
+
+    // And anything an operator typed. No fallback: a patient whose county is not known
+    // gets no document, not another county's district attorney.
+    for (const area of ['La Cañada', 'Ventura', '', null, undefined]) {
+      expect(countyOf(area), `${String(area)} resolved to a county`).toBeNull();
+      expect(complaintContactsFor(area)).toBeNull();
+    }
+  });
+
+  it('has a contact for the statewide body and the local one, in that order of fixity', () => {
+    // Two bodies, as the statute names two. The Department of Consumer Affairs is the
+    // same for every patient in California; the district attorney is the one that moves.
+    expect(COMPLAINT_CONTACTS).toHaveLength(2);
+    expect(COMPLAINT_CONTACTS[0]!.body).toContain('District Attorney');
+    expect(COMPLAINT_CONTACTS[1]!.body).toContain('Department of Consumer Affairs');
   });
 });
