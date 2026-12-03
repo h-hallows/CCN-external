@@ -42,6 +42,18 @@ export const metadata: Metadata = publicMetadata({
  *
  * Marked twice over: visible to a reader, and `data-pending` for anything that goes
  * looking. A placeholder a visitor cannot see is a blank that ships.
+ *
+ * IT USED TO NAME THE VARIABLE, and the reasoning for that was written down and was
+ * about the wrong audience. "Anybody looking at the deployment knows what to do" is
+ * true of a deployer and this is a public page: the person reading it is a Californian
+ * exercising a CCPA right, and what they got was `NEXT_PUBLIC_PRIVACY_REQUESTS`. The
+ * name was never a secret — it is in this repository, which is public — so the harm is
+ * not disclosure, it is that the one page where a visitor is being told about their own
+ * rights was answering them in configuration keys.
+ *
+ * The deployer's half did not go away, it moved to where a deployer looks:
+ * `/api/health` lists the unfilled variables by name, which is what that route is for.
+ * `tests/configurationNames.test.ts` keeps the two halves on their own sides.
  */
 function Pending({ of }: { of: PrivacyCommitment }) {
   return (
@@ -53,7 +65,7 @@ function Pending({ of }: { of: PrivacyCommitment }) {
         fontSize: 'var(--step--1)', lineHeight: 1.5,
       }}
     >
-      PENDING — {of.needs}. To be supplied by {of.who}, as <code>{of.env}</code>.
+      PENDING — {of.needs}. To be supplied by {of.who}.
     </span>
   );
 }

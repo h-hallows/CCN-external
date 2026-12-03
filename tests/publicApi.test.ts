@@ -416,9 +416,16 @@ describe('the health route reports configuration by name, never by value', () =>
     ]) {
       expect(text, `/api/health discloses "${leak}"`).not.toContain(leak);
     }
+    /*
+     * The whole key set, pinned. `signedInSurfacesNeedADatabase` left on 2 December
+     * 2026 — it published the four protected route prefixes to anybody, which helps
+     * nobody diagnose anything and maps the surface for somebody choosing where to
+     * push. `unfilledConfiguration` arrived in the same change, holding the variable
+     * names that /pricing and /privacy had been printing to households.
+     */
     expect(Object.keys(body).sort()).toEqual([
       'brand', 'database', 'marketingPagesServeWithoutADatabase', 'ok',
-      'signedInSurfacesNeedADatabase',
+      'unfilledConfiguration',
     ]);
   });
 

@@ -126,12 +126,27 @@ describe('no figure on this page was invented here', () => {
     expect(unfilledFeeCommitments().length).toBe(feeCommitments().length);
   });
 
-  it('prints every unfilled figure as a marked gap, naming the variable and who fills it', () => {
+  /*
+   * THIS TEST USED TO REQUIRE THE VARIABLE NAME ON THE PAGE, and the requirement was
+   * the mistake rather than the page. The placeholder is right: a household must be
+   * able to see that the figure § 1812.527 requires us to post is not posted, who may
+   * decide it, and what it is a figure OF. Which environment variable carries it is a
+   * fact about this deployment, and the only people on /pricing are households.
+   *
+   * Reversed, not relaxed: the name must now be ABSENT, and everything the placeholder
+   * owed a reader is still asserted below. The names moved to /api/health, where
+   * tests/publicApi.test.ts pins them, and tests/configurationNames.test.ts enforces
+   * the rule across everything that renders rather than on this page alone.
+   */
+  it('prints every unfilled figure as a marked gap, without naming the variable', () => {
     for (const c of unfilledFeeCommitments()) {
       expect(nothingPosted, `${c.env} is missing and the page does not say so`)
         .toContain(`data-unfilled="${c.id}"`);
-      expect(nothingPosted).toContain(c.env);
-      expect(nothingPosted).toContain(c.who);
+      expect(nothingPosted, 'the page still has to say what the missing figure is')
+        .toContain(c.needs);
+      expect(nothingPosted, 'and who is allowed to decide it').toContain(c.who);
+      expect(nothingPosted, `${c.env} is a deployment fact and reached a household`)
+        .not.toContain(c.env);
     }
   });
 

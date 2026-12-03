@@ -59,6 +59,14 @@ const RATE_TABLE_CAPTION =
  * which variable fills it and who may decide it, and anybody looking at the deployment
  * knows what to do rather than only that something is absent. lib/feeSchedule.ts
  * carries the list and the reasoning.
+ *
+ * WHICH VARIABLE, HOWEVER, IS NOT THE HOUSEHOLD'S BUSINESS. This span printed
+ * `NEXT_PUBLIC_FEE_PCT` to anybody who opened the pricing page — on the page whose
+ * whole subject is a figure § 1812.527 requires us to post, which is the worst possible
+ * place to look like a half-finished deployment. Everything else here stays: what is
+ * missing, and who may decide it, are both things a household is entitled to read. The
+ * variable name is a deployment fact and now lives on `/api/health`, which exists to
+ * report deployment facts and is already explicit that it names variables.
  */
 function Unfilled({ commitment }: { commitment: FeeCommitment }) {
   return (
@@ -67,8 +75,7 @@ function Unfilled({ commitment }: { commitment: FeeCommitment }) {
       data-unfilled={commitment.id}
       style={{ color: 'var(--crit)', letterSpacing: '.04em' }}
     >
-      Not published yet: {commitment.needs}. Supplied by {commitment.who}, in{' '}
-      <span className="mono">{commitment.env}</span>.
+      Not published yet: {commitment.needs}. Supplied by {commitment.who}.
     </span>
   );
 }
