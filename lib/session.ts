@@ -158,6 +158,7 @@ export const getPortalSession = cache(async (): Promise<PortalSession | null> =>
        LEFT JOIN provider_users pu ON pu.user_id = u.id
        LEFT JOIN partner_users ru ON ru.user_id = u.id
       WHERE s.token_hash = $1 AND s.expires_at > now()
+        AND s.audience = 'portal'
       -- ORDER BY: see the note above. Deterministic, not correct.
       ORDER BY hu.household_id, pu.provider_id, ru.partner_id
       LIMIT 1`,
@@ -165,6 +166,16 @@ export const getPortalSession = cache(async (): Promise<PortalSession | null> =>
   );
 
   if (!row || row.disabled_at) return null;
+  /*
+   * Kept, and no longer the only thing holding this line.
+   *
+   * `s.audience = 'portal'` above now refuses a console session before the row is even
+   * returned, which is the same boundary enforced one layer earlier and by a fact the
+   * database maintains rather than by this comparison. This stays because the two ask
+   * different questions — the audience asks who minted the session, this asks what the
+   * person is — and because a row written before core 0041 by some future path would
+   * still have to get past it.
+   */
   if (row.role === 'operator') return null;   // the console is a different application
 
   return {
@@ -189,9 +200,18 @@ export async function startSession(userId: string): Promise<void> {
   const token = newToken();
   const { query } = await getDb();
   await query(`DELETE FROM sessions WHERE user_id = $1`, [userId]);
+  /*
+   * `audience` is named rather than left to the trigger that would derive it.
+   *
+   * Core migration 0041 fills it from the user's role when an INSERT omits it, so this
+   * works either way — and saying `portal` turns a derivation into an assertion the
+   * database checks: if this ever ran for an operator, the row is refused rather than
+   * quietly written as a console session. That is the whole value of moving the
+   * boundary into the schema, and it only pays if the writer states what it believes.
+   */
   await query(
-    `INSERT INTO sessions (user_id, token_hash, expires_at)
-     VALUES ($1, $2, now() + ($3 || ' days')::interval)`,
+    `INSERT INTO sessions (user_id, token_hash, expires_at, audience)
+     VALUES ($1, $2, now() + ($3 || ' days')::interval, 'portal')`,
     [userId, hashToken(token), String(SESSION_TTL_DAYS)],
   );
   await query(`UPDATE users SET last_seen_at = now() WHERE id = $1`, [userId]);

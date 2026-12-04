@@ -22,6 +22,7 @@
  * rather than on the exact spelling `await getDb()`, which a caller can trivially
  * avoid writing.
  */
+import { readFileSync } from 'node:fs';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -374,5 +375,31 @@ describe('nothing in the portal reaches the database except through portalDb', (
       + 'DELETE privilege, so endSession would fail and a signed-out cookie would stay '
       + 'live for its full fourteen days. The grant belongs in a core migration.',
     ).not.toContain('asPortalUser');
+  });
+});
+
+/**
+ * A portal session carries the audience it was minted for, and the resolver asks for it.
+ *
+ * The line above this file's `an operator is not a portal user` test used to be the whole
+ * of the boundary on this side: `if (row.role === 'operator') return null`. Core
+ * migration 0041 records which application minted each session, derives it from the
+ * user's role and refuses a row that disagrees — so the resolver can now ask about the
+ * SESSION rather than inferring from the person.
+ */
+describe('the portal asks for its own audience', () => {
+  it('mints portal sessions, and says so rather than relying on the trigger', () => {
+    const source = readFileSync(new URL('../lib/session.ts', import.meta.url), 'utf8');
+    expect(source, 'startSession should name the audience: the trigger would derive it,'
+      + ' and naming it is what makes the database check the claim')
+      .toMatch(/INSERT INTO sessions[\s\S]*?audience[\s\S]*?'portal'/);
+    expect(source, 'the resolver should require it').toContain("s.audience = 'portal'");
+  });
+
+  it('keeps the role check as well, because the two ask different questions', () => {
+    // The audience says who minted the session; the role says what the person is. A row
+    // written by some future path before it learns about 0041 still has to pass this.
+    const source = readFileSync(new URL('../lib/session.ts', import.meta.url), 'utf8');
+    expect(source).toContain("row.role === 'operator'");
   });
 });
