@@ -20,7 +20,9 @@ import {
   REFERRAL_AGENCY_LINE, WRITTEN_STATEMENT, WRITTEN_STATEMENT_MIN_POINT,
 } from '@/content/statutory';
 import { contactLine, LEGAL_NAME, legalNameResolved } from '@/lib/brand';
-import { STATUTORY_VERSIONS } from '@h-hallows/core/domain';
+import {
+  hasTextToDeliver, STATUTORY_STATUS, STATUTORY_VERSIONS,
+} from '@h-hallows/core/domain';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -499,6 +501,58 @@ describe('the statutory version map agrees with the texts', () => {
       `core's STATUTORY_VERSIONS.${key} and this text's own VERSION have diverged — `
       + 'bumping a statutory text means bumping both',
     ).toBe(source().VERSION);
+  });
+
+  /*
+   * THE STATUSES, held in step the same way and for a sharper reason.
+   *
+   * `STATUTORY_STATUS` in core is what lets the console refuse to record a delivery of
+   * the complaint contacts, whose text is an empty string because nobody has supplied
+   * the two addresses. The console has no copy of these files, so without the map it
+   * could only ask whether a row existed.
+   *
+   * This is the assertion that makes filling the contacts in work. `COMPLAINT_CONTACTS_
+   * DOCUMENT.status` is DERIVED — `contactsComplete() ? 'approved' : 'unfilled'` — so
+   * the moment counsel supplies the addresses this test fails, naming core, and the map
+   * has to be bumped before the console will record a delivery. Without it the contacts
+   * could be filled in, the portal would start serving the document, and the console
+   * would go on refusing to record that anybody had been given it.
+   */
+  it.each([
+    ['oral', () => ORAL_DISCLOSURE],
+    ['written', () => WRITTEN_STATEMENT],
+    ['nurses_registry', () => NURSES_REGISTRY_DISCLOSURE],
+    ['provider_notice', () => PROVIDER_NOTICE],
+    ['complaints', () => COMPLAINT_CONTACTS_DOCUMENT],
+    ['referral_agency_line', () => REFERRAL_AGENCY_LINE],
+  ] as const)('%s status', (key, source) => {
+    expect(
+      STATUTORY_STATUS[key as keyof typeof STATUTORY_STATUS],
+      `core's STATUTORY_STATUS.${key} and this text's own status have diverged. The `
+      + 'console reads core to decide whether a delivery can be recorded at all, so '
+      + 'these two disagreeing means it is refusing or allowing the wrong thing.',
+    ).toBe(source().status);
+  });
+
+  it('agrees with isDeliverable about what the portal will serve', () => {
+    /*
+     * The two words mean different things on purpose: core's `hasTextToDeliver` asks
+     * whether a human could have handed it over, and this repository's `isDeliverable`
+     * asks whether the PORTAL will serve it, which a draft fails. So the implication
+     * runs one way only — anything the portal serves must have text, and plenty with
+     * text is not served. Asserting the stronger thing would be asserting that drafts
+     * are undeliverable, which is the reading that stops every nursing referral.
+     */
+    for (const [key, text] of [
+      ['oral', ORAL_DISCLOSURE], ['written', WRITTEN_STATEMENT],
+      ['nurses_registry', NURSES_REGISTRY_DISCLOSURE], ['provider_notice', PROVIDER_NOTICE],
+      ['complaints', COMPLAINT_CONTACTS_DOCUMENT],
+    ] as const) {
+      if (isDeliverable(text)) {
+        expect(hasTextToDeliver(key as never), `${key} is served and has no text`)
+          .toBe(true);
+      }
+    }
   });
 
   it('names every text the portal renders', () => {
