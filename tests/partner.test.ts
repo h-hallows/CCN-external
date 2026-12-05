@@ -120,6 +120,21 @@ describe('what a partner is shown about their own referrals', () => {
   let converted: string;
 
   beforeAll(async () => {
+    /*
+     * The converted family records the same sender as its enquiry, and it has to be set
+     * FIRST. Core migration 0043 refuses a family whose `inquiries.partner_id` and
+     * `households.partner_id` name different senders, and this fixture used to leave the
+     * household's blank — the "harmless-looking half", which is the one that loses the
+     * attribution the day the enquiry row is deleted.
+     *
+     * Order matters because each statement here is its own transaction: the constraint
+     * triggers are deferred to COMMIT, so an enquiry inserted alone naming a sender its
+     * household does not have is refused at that commit, however soon a later statement
+     * would have agreed with it. These tests are about what a partner is shown, so the
+     * family holds together from the start.
+     */
+    await db.query(`UPDATE households SET partner_id = $2 WHERE id = $1`,
+      [householdId, partnerId]);
     await db.query(
       `INSERT INTO inquiries (name, phone, area, urgency, partner_id, referrer)
        VALUES ('A Daughter', '310', 'brentwood', 'discharge', $1,
