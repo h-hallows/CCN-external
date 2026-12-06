@@ -338,11 +338,38 @@ describe('W4 — robots, sitemap and the advertising record', () => {
     }
   });
 
-  it('has a recorder CI can run, which never fails a deploy', () => {
+  it('has a recorder CI runs, and the statement it runs is executed by a test', () => {
+    /*
+     * THIS TEST USED TO BE THE WHOLE OF THE COVERAGE, and it asserted that the script
+     * contained the strings `advertising_log` and `exit(0)`. Both survive deleting the
+     * INSERT — and the INSERT had been impossible to execute since core migration 0025
+     * renamed `published_on` to `appeared_from`, while the script's catch-all `exit(0)`
+     * kept the CI job green on every push to main. A reviewer proved the vacuity by
+     * deleting the statement and watching this file stay green.
+     *
+     * The statement now lives in `lib/advertisingRecord.mjs` and
+     * `tests/advertisingRecord.test.ts` EXECUTES it against a migrated database. What is
+     * left here is the wiring: that the script uses that module rather than growing a
+     * second statement of its own, and that both arms of the exit-code contract are
+     * present.
+     */
     const script = readFileSync(join(ROOT, 'scripts/record-advertisement.mjs'), 'utf8');
-    expect(script).toContain('advertising_log');
-    // § 1812.533(c) bookkeeping must not be able to block a release.
+    expect(script, 'the script must not carry its own INSERT; one statement, executed '
+      + 'by tests/advertisingRecord.test.ts').not.toMatch(/INSERT\s+INTO/i);
+    expect(script).toContain('advertisingRecord.mjs');
+
+    // § 1812.533(c) bookkeeping must not block a release for a missing secret or an
+    // unfiled name...
     expect(script).toContain('exit(0)');
+    // ...and must not pass silently when the register refuses a LAWFUL entry, which is
+    // what hid a broken statement for weeks.
+    expect(script).toContain('exit(1)');
+    expect(script).toMatch(/REFUSED a lawful entry/);
+  });
+
+  it('and CI calls it on a push to main', () => {
+    const workflow = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+    expect(workflow).toContain('scripts/record-advertisement.mjs');
   });
 });
 
