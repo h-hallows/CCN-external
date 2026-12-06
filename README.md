@@ -122,6 +122,17 @@ there, apply the schema there, and then point this project at the **same pooled
 connection string**. There is no migration step in this deployment and there should
 never be one.
 
+**The owner's string, not the console's.** As of 6 December 2026 the console's
+`DATABASE_URL` names `ccn_console` (core migration 0045), a role with neither
+`rolbypassrls` nor superuser — and that role is the wrong one here, in two specific ways
+rather than as a matter of taste. `lib/portalDb.ts` and `lib/intake.ts` issue `SET LOCAL
+ROLE ccn_app`, which a role that is a member of nothing cannot do; and `lib/rateLimit.ts`
+deletes from `rate_limit_hits`, where `ccn_console` may delete from `sessions` alone.
+Given the console's string, every signed-in page and all three intake endpoints would fail
+closed — totally. This project needs a fourth role of its own, `ccn_app`'s grants plus
+`DELETE` on `sessions` and `rate_limit_hits`, and until it has one it connects as the
+owner. Core `INVARIANTS.md` I16 records that as the open half.
+
 Then, in the Vercel project:
 
 1. `DATABASE_URL` — the pooled connection, with `?sslmode=require`. Without it the

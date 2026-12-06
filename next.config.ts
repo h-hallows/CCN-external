@@ -2,6 +2,15 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: false },
+
+  /*
+   * `x-powered-by: Next.js` off. The console set this on day one and the public platform
+   * never did, so the three portals and every marketing page announced the framework —
+   * and therefore which advisory list is worth trying against them. It buys little on its
+   * own; it costs nothing, and the asymmetry between two applications on one database is
+   * the part worth removing.
+   */
+  poweredByHeader: false,
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
   transpilePackages: ['@h-hallows/core'],
 
