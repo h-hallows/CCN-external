@@ -34,7 +34,7 @@ export const page: CrossedPage = assertComplete({
     },
     {
       q: 'How quickly can cover start?',
-      a: 'Same day is often possible, and we will tell you honestly if it is not rather '
+      a: 'Whether it can be arranged today depends on who is free, and we will tell you rather '
         + 'than take the enquiry and hope. If we cannot cover tonight we would rather '
         + 'say so now so you can ask somebody else at the same time.',
     },

@@ -34,8 +34,13 @@ const DOORS: Door[] = [
     href: '/enquire',
     eyebrow: 'For families',
     title: 'Arrange care',
-    body: 'Tell us what is needed and we will call you back, usually within the hour if '
-      + 'somebody is discharging today.',
+    /*
+     * "usually within the hour if somebody is discharging today" came out of this card:
+     * an unmeasured response-time promise, on the primary call to action of every
+     * marketing page. See the note in `app/(marketing)/how-it-works/page.tsx`.
+     */
+    body: 'Tell us what is needed and we will call you back. Say if somebody is being '
+      + 'discharged today and we treat it that way.',
     primary: true,
   },
   {

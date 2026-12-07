@@ -19,9 +19,22 @@ const QUESTIONS = [
   },
   {
     q: 'How quickly can someone start?',
-    a: 'For a discharge we aim to call back within the hour and put names forward the '
-      + 'same day. For anything less urgent, a short list usually takes a day or two — '
-      + 'the constraint is finding people who genuinely fit, not finding people.',
+    /*
+     * THE INTERVAL CAME OUT, AND THE REASON IS WORTH MORE THAN THE SENTENCE WAS. This
+     * said "we aim to call back within the hour and put names forward the same day" —
+     * which nothing measured, which § 1812.533(b)(1) attaches to, and which is the exact
+     * shape of the live WordPress site's "total safety, compliance, and clinical
+     * competence". It was found by the R21 lint rule on its first run, not by a reader.
+     *
+     * What replaces it says what is true and says why there is no number, which for this
+     * buyer is a better answer than a number would be: everybody in the category quotes
+     * one and nobody measures it. The claim is registered and withheld; when the measured
+     * p50 supports a sentence, the sentence renders from the register.
+     */
+    a: 'Say on the form if somebody is being discharged and we treat it as urgent. For '
+      + 'anything less urgent the constraint is finding people who genuinely fit, not '
+      + 'finding people. We would rather tell you what is realistic for your week than '
+      + 'quote you a time we have not measured.',
   },
   {
     q: 'How many people will you put forward?',

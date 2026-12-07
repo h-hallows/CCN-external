@@ -1,0 +1,144 @@
+/**
+ * This platform opts in to R21, and the claims it publishes resolve.
+ *
+ * R21 — core's rule that a sentence asserting something about the service comes from the
+ * claims register — runs only when `ccn-lint` is passed `--claims-max`. That is
+ * deliberate: pointed at the operator console the rule returns eighteen hits, and every
+ * one is a screen describing its own check to the one operator who reads it. The console
+ * has no public surface. This repository does, so it opts in.
+ *
+ * Which leaves one way to turn the rule off without touching a rule: drop the flag from
+ * the script. These tests are that lock.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { CLAIMS, claimsOn, withheldClaims } from '@h-hallows/core/claims';
+
+const ROOT = join(import.meta.dirname, '..');
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+  scripts: Record<string, string>;
+};
+
+describe('the lint opts in to R21', () => {
+  it('passes --claims-max with a baseline', () => {
+    const script = pkg.scripts['lint:copy'] ?? '';
+    expect(script, 'lint:copy no longer runs ccn-lint').toContain('ccn-lint');
+    expect(
+      script,
+      'the --claims-max flag is gone from lint:copy, which turns R21 off entirely '
+      + 'without touching a rule. The baseline is a number that may only go down.',
+    ).toMatch(/--claims-max \d+/);
+  });
+
+  it('keeps the baseline where the content pass left it, and no higher', () => {
+    /*
+     * A RATCHET. The number is the count of unregistered statements of practice in
+     * `app/` and `components/` on the day the rule shipped; a new one fails the build.
+     * Raising it is how the rule would quietly stop meaning anything, so the ceiling is
+     * asserted here as well as passed to the lint.
+     *
+     * The five PROMISES found in that same pass — three of them the same response-time
+     * claim on the homepage CTA, `/enquire` and `/how-it-works` — were removed rather
+     * than counted. A promise is never ratcheted.
+     */
+    const max = Number(/--claims-max (\d+)/.exec(pkg.scripts['lint:copy'] ?? '')?.[1]);
+    expect(max).toBeLessThanOrEqual(45);
+  });
+
+  it('runs the lint before the typecheck and the tests', () => {
+    // A copy violation is cheaper to read than a type error, and the lint is the gate
+    // that would otherwise be the last thing anybody looks at.
+    const ci = pkg.scripts.ci ?? '';
+    expect(ci.indexOf('lint:copy')).toBeLessThan(ci.indexOf('typecheck'));
+  });
+});
+
+describe('no unmeasured response-time promise is published', () => {
+  /*
+   * The defect this whole mechanism was built for, asserted directly as well as through
+   * the lint. The three pages that carried "usually within the hour" are the homepage
+   * call to action, the enquiry page and the how-it-works FAQ — the three places a
+   * family reads before telephoning.
+   *
+   * § 1812.533(b)(1) attaches to a published promise about service. The claim is
+   * registered and withheld until `p50FirstReferralHours` returns a figure with at least
+   * eight cases behind it that supports the sentence.
+   */
+  const sources = [
+    'app/(marketing)/enquire/page.tsx',
+    'app/(marketing)/how-it-works/page.tsx',
+    'components/CallToAction.tsx',
+  ];
+
+  it('names no interval on any of the three pages that did', () => {
+    for (const rel of sources) {
+      const text = readFileSync(join(ROOT, rel), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*(\/\/|\*).*$/gm, '');
+      expect(text, `${rel} publishes a response-time interval again`)
+        .not.toMatch(/within (the |a |an )?(hour|day|\d)/i);
+      expect(text, `${rel} publishes a same-day promise again`)
+        .not.toMatch(/same (day|working day|afternoon)/i);
+    }
+  });
+
+  it('still says a call back happens, because that is true and is the service', () => {
+    // Deleting the promise must not delete the offer. A concierge service whose whole
+    // proposition is a person on the telephone has to say that somebody telephones.
+    const cta = readFileSync(join(ROOT, 'components/CallToAction.tsx'), 'utf8');
+    expect(cta).toMatch(/call you back/i);
+  });
+
+  it('keeps the claim registered and withheld rather than deleted', () => {
+    /*
+     * Registered, because the obligation to measure is the thing worth keeping; withheld,
+     * because the measurement does not support a sentence yet. Deleting the claim would
+     * lose the reason the copy changed.
+     */
+    const ids = withheldClaims().map((c) => c.id);
+    expect(ids).toContain('response.first-referral-24h');
+    expect(claimsOn('/').map((c) => c.id)).not.toContain('response.first-referral-24h');
+  });
+});
+
+describe('the claims this platform may render', () => {
+  it('has a surface for every claim that is not withheld', () => {
+    for (const claim of CLAIMS.filter((c) => !c.withheldUntil)) {
+      expect(claim.surfaces.length, `${claim.id} renders nowhere`).toBeGreaterThan(0);
+    }
+  });
+
+  it('names routes that exist in this application', () => {
+    /*
+     * A claim registered against `/faq` when no such route exists is a claim nobody will
+     * ever see fail. Checked against the route tree rather than a list, and `'*'` and
+     * routes that are planned rather than built are named explicitly below.
+     */
+    const PLANNED = new Set(['/terms', '/about', '/faq', '/contact']);
+    const routes = new Set<string>(['/']);
+    const walk = (dir: string, prefix: string) => {
+      for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+        if (entry.name.startsWith('(')) { walk(join(dir, entry.name), prefix); continue; }
+        if (entry.name.startsWith('[')) continue;
+        routes.add(`${prefix}/${entry.name}`);
+        walk(join(dir, entry.name), `${prefix}/${entry.name}`);
+      }
+    };
+    walk('app', '');
+
+    const missing: string[] = [];
+    for (const claim of CLAIMS) {
+      for (const surface of claim.surfaces) {
+        if (surface === '*' || routes.has(surface) || PLANNED.has(surface)) continue;
+        missing.push(`${claim.id} -> ${surface}`);
+      }
+    }
+    expect(
+      missing,
+      'a claim names a surface this application does not serve. Either the route is '
+      + 'planned — add it to PLANNED with the work order task — or the surface is wrong.',
+    ).toEqual([]);
+  });
+});

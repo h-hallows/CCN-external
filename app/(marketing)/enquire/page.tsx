@@ -80,7 +80,16 @@ async function Body({
       <Section title="What happens next" as="h2">
         <Prose>
           <ol>
-            <li>We call you, usually within the hour if you are discharging today.</li>
+            {/*
+              * NO INTERVAL HERE UNTIL ONE IS MEASURED. This read "usually within the
+              * hour if you are discharging today" — a response-time promise with
+              * nothing behind it, which § 1812.533(b)(1) attaches to the moment it is
+              * published. `response.first-referral-24h` is registered in core's claims
+              * register and WITHHELD until `p50FirstReferralHours` returns a figure with
+              * at least eight cases behind it. When it does, this line renders from the
+              * register instead of saying it twice.
+              */}
+            <li>We call you back, and we treat a discharge as the urgent thing it is.</li>
             <li>
               We go through what the days look like — who is around, what has been
               tried, what the hard part is.

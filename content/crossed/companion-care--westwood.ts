@@ -59,7 +59,7 @@ export const page: CrossedPage = assertComplete({
     'We check everyone we refer the same way regardless of how clinical the work is: '
     + 'background screening and tuberculosis clearance at a minimum, verified against '
     + 'the issuing body. The standard does not drop because the work is gentler.',
-    'Rates for this work are the lowest of anything we refer, and the person sets them '
+    'Rates for this work sit below the nursing bands, and the person sets them '
     + 'themselves. The current ranges are below, straight from the table we maintain.',
   ],
 });
