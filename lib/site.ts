@@ -50,6 +50,14 @@ export const MARKETING_ROUTES: {
    * search engine cannot find is one a person looking for it cannot find either.
    */
   { path: '/privacy', priority: 0.3, changeFrequency: 'yearly' },
+  /*
+   * The terms page, which is the document a court reads to characterise the
+   * relationship — and which the live WordPress property serves with no terms on it,
+   * describing clinical services as the entity's own. Same priority as the privacy
+   * notice and for the same reason: nobody arrives for it, and somebody looking for it
+   * must be able to find it.
+   */
+  { path: '/terms', priority: 0.3, changeFrequency: 'yearly' },
 ];
 
 /**

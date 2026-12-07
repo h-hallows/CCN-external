@@ -26,9 +26,19 @@ export default async function Portal() {
       <Section>
         <h1>Your short list</h1>
         <Prose>
+          {/*
+            * NO INTERVAL. This said "usually within a day or two, and the same day if
+            * someone is being discharged" — a response-time promise on the one screen a
+            * family who has already engaged us reads while they wait, which is the worst
+            * place to make one we do not measure. § 1812.533(b)(1) attaches to it.
+            *
+            * Found by R21 only after the rule learned to read JSX text across lines: the
+            * line-based version saw quoted strings and missed every paragraph in the
+            * application, which is where the copy actually is.
+            */}
           <p>
-            We are putting a short list together. We will call you when it is ready —
-            usually within a day or two, and the same day if someone is being discharged.
+            We are putting a short list together, and we will call you when it is ready.
+            If somebody is being discharged, say so and we will treat it that way.
           </p>
         </Prose>
       </Section>

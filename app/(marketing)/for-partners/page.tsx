@@ -32,9 +32,14 @@ export default function ForPartners() {
             diagnosis</strong> — you should not be sending those to a third party before
             the family has engaged anyone, and we do not need them to make the call.
           </p>
+          {/*
+            * "the same day" came out of this. A care manager is evaluated on whether
+            * their recommendation works out, so a time promise to them is the one most
+            * likely to be held against the business — and it was unmeasured.
+            */}
           <p>
-            We take the rest from the family directly. You will hear back the same day
-            with who we spoke to and what happened.
+            We take the rest from the family directly, and you hear back from us with who
+            we spoke to and what happened.
           </p>
         </Prose>
         {/*

@@ -154,6 +154,7 @@ const ROUTES: Route[] = [
   { path: '/for-providers', module: '@/app/(marketing)/for-providers/page' },
   { path: '/for-partners', module: '@/app/(marketing)/for-partners/page' },
   { path: '/privacy', module: '@/app/(marketing)/privacy/page' },
+  { path: '/terms', module: '@/app/(marketing)/terms/page' },
   {
     path: '/enquire',
     module: '@/app/(marketing)/enquire/page',

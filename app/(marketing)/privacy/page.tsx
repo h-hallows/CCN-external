@@ -144,6 +144,32 @@ export default function Privacy() {
         </Prose>
       </Section>
 
+      <Section title="The physician on the record" as="h2">
+        <Prose>
+          {/*
+            * NAMED ON ITS OWN, because it is the one field on these forms that a reader
+            * would reasonably assume is for marketing and is not. § 1812.524 permits a
+            * nursing referral only where care is under the direction of a licensed
+            * physician, and § 1812.528 requires the registry to hold that on the record.
+            * So the field exists because a statute requires it before a nurse can be
+            * referred at all, and a privacy notice that listed it among "contact
+            * details" would be describing it wrongly.
+            */}
+          <p>
+            Where the care involves a nurse, we ask who the physician of record is. That
+            field is there for one reason: California permits a nursing referral only
+            where the care is under a physician&rsquo;s direction, and the registry has to
+            hold that on the record before anybody is referred. It is not used to market
+            to them, it is not shared with them, and nothing on this site contacts them.
+          </p>
+          <p>
+            If there is no physician, we cannot refer a nurse. That is the statute rather
+            than our policy, and the console refuses the referral rather than recording
+            one it should not.
+          </p>
+        </Prose>
+      </Section>
+
       <Section title="The referral form is about somebody else" as="h2">
         <Prose>
           <p>
@@ -268,6 +294,29 @@ export default function Privacy() {
         </Prose>
       </Section>
 
+      <Section title="What we are not claiming" as="h2">
+        <Prose>
+          {/*
+            * HIPAA, AND THE DELIBERATE SILENCE ON IT. A referral registry is very likely
+            * not a covered entity and may not be a business associate, and an incorrect
+            * claim in EITHER direction is its own problem: asserting coverage invites a
+            * standard this business has not been assessed against, and disclaiming it
+            * invites the reader to conclude that nothing applies. Counsel decides the
+            * characterisation; this page describes the handling and stops.
+            *
+            * Worth noting what the live site does: its privacy policy does not mention
+            * health information at all, which is the worse error of the two.
+            */}
+          <p>
+            This notice describes what we collect and what we do with it. It does not
+            make a claim about which federal health-information regime applies to a
+            referral registry, because that is a question for our lawyer and not one a
+            web page should answer. What is here is the practice; if you need the
+            characterisation in writing, ask and we will get it answered properly.
+          </p>
+        </Prose>
+      </Section>
+
       <Section title="How long it is kept" as="h2">
         <Prose>
           <p>
@@ -307,6 +356,32 @@ export default function Privacy() {
             None of that is self-service. No screen on this site deletes a record, and
             nothing about a request is automatic: a person reads it and works it against
             the console. Send one to: <Commitment id="requests" />
+          </p>
+          {/*
+            * THE ONE PLACE A DELETION REQUEST CANNOT BE HONOURED IN FULL, said here
+            * rather than discovered later by somebody who asked.
+            *
+            * § 1812.529 requires a nurses' registry to keep an assignment log of every
+            * private duty nursing referral — who was referred, to whom, on what terms —
+            * and it is a statutory retention obligation, not a business preference. A
+            * deletion request cannot reach it, and the log is append-only in the
+            * database precisely so that nobody can quietly make it reachable.
+            *
+            * A notice that promised unqualified deletion and then could not deliver it
+            * would be worse than this paragraph: the person would find out at the moment
+            * they were relying on the promise.
+            */}
+          <p>
+            One limit, and we would rather state it than have you find it: California
+            requires a nurses&rsquo; registry to keep a log of every private duty nursing
+            referral it makes — who was referred, for whom, and on what terms. That log
+            is a legal obligation rather than a choice, and a request to delete your
+            information cannot remove it. It is kept separately, it is added to and never
+            edited, and nothing on this site can alter it.
+          </p>
+          <p>
+            Everything outside that log is in scope for a deletion request in the ordinary
+            way.
           </p>
           <p>
             On selling or sharing personal information: <Commitment id="sale" />

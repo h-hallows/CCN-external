@@ -34,16 +34,23 @@ describe('the lint opts in to R21', () => {
   it('keeps the baseline where the content pass left it, and no higher', () => {
     /*
      * A RATCHET. The number is the count of unregistered statements of practice in
-     * `app/` and `components/` on the day the rule shipped; a new one fails the build.
-     * Raising it is how the rule would quietly stop meaning anything, so the ceiling is
-     * asserted here as well as passed to the lint.
+     * `app/` and `components/`; a new one fails the build. Raising it is how the rule
+     * would quietly stop meaning anything, so the ceiling is asserted here as well as
+     * passed to the lint.
      *
-     * The five PROMISES found in that same pass — three of them the same response-time
-     * claim on the homepage CTA, `/enquire` and `/how-it-works` — were removed rather
-     * than counted. A promise is never ratcheted.
+     * IT WENT UP ONCE, FROM 43 TO 158, AND THAT WAS THE RULE GETTING BETTER. R21
+     * scanned line by line, and almost no prose in this application is on one line — a
+     * paragraph between its tags wraps across four or five. So the rule was reading
+     * quoted strings and missing the copy, which was found by adding three paragraphs to
+     * the privacy notice and watching the count not move. The ceiling may only move for
+     * that reason: a rule that sees more, never a backlog that grew.
+     *
+     * The seven PROMISES found across both passes were removed rather than counted —
+     * five on the first run, and two more that only the multi-line scan could see, in
+     * the household portal and on the partner page. A promise is never ratcheted.
      */
     const max = Number(/--claims-max (\d+)/.exec(pkg.scripts['lint:copy'] ?? '')?.[1]);
-    expect(max).toBeLessThanOrEqual(45);
+    expect(max).toBeLessThanOrEqual(158);
   });
 
   it('runs the lint before the typecheck and the tests', () => {
@@ -69,6 +76,13 @@ describe('no unmeasured response-time promise is published', () => {
     'app/(marketing)/enquire/page.tsx',
     'app/(marketing)/how-it-works/page.tsx',
     'components/CallToAction.tsx',
+    /*
+     * These two were invisible until R21 learned to read JSX text across lines. The
+     * portal one is the worst of the seven: it is the screen a family reads WHILE they
+     * wait, and it promised "the same day if someone is being discharged".
+     */
+    'app/(client)/portal/page.tsx',
+    'app/(marketing)/for-partners/page.tsx',
   ];
 
   it('names no interval on any of the three pages that did', () => {

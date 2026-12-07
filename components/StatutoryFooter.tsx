@@ -68,8 +68,19 @@ export function StatutoryFooter() {
           Pre-launch. The name above is a stand-in and this site is not indexed.
         </p>
       ) : null}
+      {/*
+        * THE TWO DOCUMENTS A COURT READS, in the footer of every public page, because a
+        * page nobody can reach from anywhere a person is standing is a page that exists
+        * only in the sitemap — and `tests/careIndex.test.ts` asserts exactly that about
+        * every marketing route.
+        *
+        * The terms link went in with the terms page. The live WordPress property has a
+        * terms page too; what it does not have is terms on it.
+        */}
       <p data-privacy-link="true">
         <Link href="/privacy">What we do with what you tell us</Link>
+        {' · '}
+        <Link href="/terms">Terms</Link>
       </p>
     </footer>
   );

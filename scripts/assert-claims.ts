@@ -27,10 +27,28 @@ import {
 } from '@h-hallows/core/claims';
 import { MEASURES } from '@h-hallows/core/domain';
 import { resolveDatabaseConfig } from '@h-hallows/core/env';
+import { checkLegalFreshness } from '@h-hallows/core/legalPages';
+import { LEGAL_PAGES } from '../content/legal/dates';
 
 const ROOT = join(import.meta.dirname, '..');
 
 async function main(): Promise<void> {
+  /*
+   * THE LEGAL PAGES FIRST, BECAUSE THEY NEED NO DATABASE. T50: a terms page with no
+   * effective date cannot be shown to have applied on the day anything happened, which
+   * is the only question it will ever be asked — and that check should not be skipped on
+   * a preview build just because the claims half cannot run without a connection.
+   */
+  const legal = checkLegalFreshness(LEGAL_PAGES);
+  for (const warning of legal.warnings) console.warn(`  legal: ${warning}`);
+  if (legal.failures.length > 0) {
+    throw new Error(
+      `${legal.failures.length} legal page${legal.failures.length === 1 ? '' : 's'} `
+      + `cannot ship:\n${legal.failures.map((f) => `  ${f}`).join('\n')}\n`,
+    );
+  }
+  console.log(`legal: ${LEGAL_PAGES.length} pages, dates present and in the past.`);
+
   const config = resolveDatabaseConfig(process.env);
   if (config.driver !== 'postgres') {
     console.log(

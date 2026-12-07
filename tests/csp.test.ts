@@ -100,7 +100,7 @@ describe('every signed-in route group gets the strict policy', () => {
    */
   const PRERENDERED = [
     '/apply', '/care', '/enquire', '/for-partners', '/for-providers', '/how-it-works',
-    '/pricing', '/privacy', '/refer', '/vetting',
+    '/pricing', '/privacy', '/refer', '/terms', '/vetting',
   ];
 
   it('finds the route segments, so an empty walk cannot pass', () => {
