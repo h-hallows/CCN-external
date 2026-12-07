@@ -101,6 +101,9 @@ describe('every variable this application reads is written down somewhere', () =
    * purpose, and a new name belongs in `.env.example` rather than here.
    */
   const NOT_FOR_AN_OPERATOR: Record<string, string> = {
+    GITHUB_SHA: 'set by GitHub Actions. The advertising snapshot job records it as the '
+      + 'release that served each captured page, so a row in the evidence table points '
+      + 'at the commit. Nothing sets it outside CI and nothing should.',
     CI: 'set by GitHub Actions. scripts/check-core-pin.mjs reads it to decide whether '
       + 'an unreachable github.com is a failure or a shrug: in CI the network is a '
       + 'given, and on a laptop it is not. Never part of a deployment.',

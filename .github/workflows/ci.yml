@@ -1,6 +1,11 @@
 name: CI
 
 on:
+  # Monthly, on the first, for the § 1812.533(c) snapshot job. The obligation is about
+  # what was being advertised on a date, so it has to run on dates when nobody deploys —
+  # a quiet month would otherwise have no record at all.
+  schedule:
+    - cron: '17 11 1 * *'
   push:
     branches: [main]
   pull_request:
@@ -177,7 +182,12 @@ jobs:
   # § 1812.533(c): a record of every advertisement, with date and publication, kept one
   # year. A website is an advertisement and it changes every deploy.
   record-advertisement:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Pushes to main AND the monthly schedule. The schedule is the half that matters for
+    # § 1812.533(c): the obligation is about what was being advertised on a date, so a
+    # month with no deploys must still produce a record rather than a gap.
+    if: >-
+      github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || github.event_name == 'schedule')
     needs: check
     runs-on: ubuntu-latest
     steps:
@@ -211,3 +221,28 @@ jobs:
           fi
           node scripts/record-advertisement.mjs --publication website \
             --reference "$GITHUB_SHA" --recorded-by ci
+
+      # The EVIDENCE behind the register — work order 04 T53, T54.
+      #
+      # The step above keeps the register: one open entry per publication, with the name
+      # and contact line the advertisement carried. This keeps what each page actually
+      # SAID, hashed, with the registered claims it rendered — because in a dispute the
+      # question is not only what the page said but what the business held to make it
+      # true on that date.
+      #
+      # On every push to main as well as monthly, which is more often than § 1812.533(c)
+      # requires and is the right trade: a deploy changes the advertising, and a monthly
+      # cadence would miss everything published and withdrawn between two first-of-the-
+      # months.
+      - name: Capture what the advertised pages said
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # The live property, which is where the obligation currently attaches. Unset,
+          # the job says so in an annotation rather than passing quietly.
+          WORDPRESS_SITEMAP: ${{ vars.WORDPRESS_SITEMAP }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning title=§ 1812.533(c) advertising snapshots::No DATABASE_URL secret, so no evidence was captured for this deploy. It cannot be backfilled."
+            exit 0
+          fi
+          npx tsx scripts/advertising-snapshot.ts
