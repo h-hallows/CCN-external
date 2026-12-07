@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Prose, Section, Stack } from '@/components/layout';
 import { DISPLAY_NAME, LEGAL_NAME, publicMetadata, brandBlockers } from '@/lib/brand';
 import { AREA_OPTIONS, CARE_OPTIONS } from '@/lib/vocabulary';
+import { businessSchema } from '@/lib/schema';
 
 export const metadata: Metadata = publicMetadata({
   // `absolute`, or the root template appends the name to itself.
@@ -11,26 +12,6 @@ export const metadata: Metadata = publicMetadata({
     'A private nursing and caregiver referral registry serving Century City and West '
     + 'Los Angeles. We refer; you engage directly.',
 }, '/');
-
-/**
- * LocalBusiness only. Never MedicalBusiness, HomeHealthCareService, Physician or
- * Hospital — those imply licensed clinical provision and run at § 1726(b) and
- * § 1812.533(b)(4). No aggregateRating, because there are no public ratings. No
- * priceRange, which would go stale. No award, licence or accreditation property.
- */
-const jsonLd = () => ({
-  '@context': 'https://schema.org',
-  '@type': 'LocalBusiness',
-  name: LEGAL_NAME,
-  description:
-    'A private nursing and caregiver referral registry serving Century City and West '
-    + 'Los Angeles.',
-  address: { '@type': 'PostalAddress', addressLocality: 'Los Angeles', addressRegion: 'CA' },
-  areaServed: [
-    'Century City', 'Beverly Hills', 'Westwood', 'Brentwood', 'Bel Air',
-    'Holmby Hills', 'Santa Monica', 'Pacific Palisades', 'Malibu',
-  ],
-});
 
 /** The care types, minus `not_sure` — that is an answer on a form, not a service. */
 const SERVICES = CARE_OPTIONS.filter((c) => c.value !== 'not_sure');
@@ -49,7 +30,7 @@ export default function Home() {
       {brandBlockers().length === 0 ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd()) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(businessSchema()) }}
         />
       ) : null}
 
