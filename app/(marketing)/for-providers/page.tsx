@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/brand';
 import { Prose, Section, Stack } from '@/components/layout';
+import { Claim } from '@/components/Claim';
 
 export const metadata: Metadata = publicMetadata({
   title: 'For nurses and caregivers',
@@ -16,9 +17,27 @@ export default function ForProviders() {
       <Section>
         <h1>For nurses and caregivers</h1>
         <p className="lede">
-          We refer work to experienced people in West Los Angeles. You set your rate,
-          you say what you will and will not take, and you are never charged a fee of
-          any kind.
+          We refer work to experienced people in West Los Angeles.{' '}
+          {/*
+            * RENDERED FROM THE REGISTER, not typed here. Both sentences are claims with
+            * bindings: the first to the construction that no column anywhere defaults,
+            * computes or caps a rate (I5, § 1812.5095(b)(3)), the second to
+            * § 1812.530's bar on charging a nurse anything at all.
+            *
+            * The third one is the interesting one. "Declining has no effect on the
+            * referrals they receive" would ordinarily be a policy promise, and a policy
+            * promise about that is unprovable — conditioning referrals on agreeing to
+            * appear in the registry's advertising is a control indicium under
+            * § 1812.5095(b), and anybody can say they do not do it. It is bound instead
+            * to a role boundary: the shortlist computation runs as `ccn_match`, which
+            * has no SELECT on `consents`. A reader who wants to check can read the
+            * catalogue.
+            */}
+          <Claim id="model.direct-contracting" />{' '}
+          <Claim id="model.no-registration-fee" />
+        </p>
+        <p>
+          <Claim id="consent.marketing-is-free" />
         </p>
         {/* The page made the whole argument and then stopped, with `/api/apply`
             deployed and nothing on the site calling it. */}

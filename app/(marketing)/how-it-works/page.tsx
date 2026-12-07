@@ -1,6 +1,21 @@
 import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/brand';
 import { Prose, Section, Stack } from '@/components/layout';
+import { claim } from '@h-hallows/core/claims';
+
+/**
+ * A registered claim's sentence, or an empty string.
+ *
+ * Empty rather than a fallback, for the same reason `components/Claim.tsx` renders
+ * nothing: the one thing this must never do is invent copy. A missing id has already
+ * failed the build — the claims gate resolves every registered claim and
+ * `tests/claims.test.ts` asserts every surface exists — so an empty string here is a
+ * withheld claim, which is a deliberate silence.
+ */
+function claimText(id: string): string {
+  const registered = claim(id);
+  return !registered || registered.withheldUntil ? '' : registered.text;
+}
 
 export const metadata: Metadata = publicMetadata({
   title: 'How it works',
@@ -54,14 +69,32 @@ const QUESTIONS = [
   },
   {
     q: 'What happens if it is not working?',
-    a: 'Tell us and we will put other people forward. You can end the arrangement with a '
+    /*
+     * THE SENTENCE COMES FROM THE REGISTER, which is the whole point of having one: it
+     * is bound to the trigger in core migration 0053 that refuses a fee inside the
+     * window, so the promise and the system cannot drift apart. Interpolated rather than
+     * rendered through `<Claim>` because these answers are also serialised into the
+     * page's JSON-LD and have to be strings.
+     *
+     * Note the phrasing the register carries: "we will introduce further candidates",
+     * never "we will replace them". I4 — the registry cannot end a household–provider
+     * relationship, and that is one of the nine factors. The second sentence here is the
+     * other half of the same rule, said to the person it protects.
+     */
+    a: `${claimText('service.rereferral-14d')} You can end the arrangement with a `
       + 'provider at any time — that is yours to decide, not ours.',
   },
   {
     q: 'Do you check credentials?',
-    a: 'Yes, against the issuing source rather than a copy handed to us, and we re-check '
-      + 'as they come up for renewal. Anyone whose required credential has lapsed is not '
-      + 'put forward until it is current.',
+    /*
+     * The one claim on the live WordPress site that is true, creditable and the best
+     * thing the business does — and which sat in a paragraph with three that are false,
+     * where a reader had no way to tell them apart. Here it is bound to the § 1812.528
+     * inspection record, so it goes dark in the month the inspections stop rather than
+     * in the month somebody notices.
+     */
+    a: `Yes. ${claimText('screening.board-verified')} Anyone whose required credential `
+      + 'has lapsed is not put forward until it is current.',
   },
 ];
 
