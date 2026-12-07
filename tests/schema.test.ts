@@ -16,7 +16,10 @@
  * half of the statute that is left.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { join } from 'node:path';
 import { FORBIDDEN_SCHEMA_TYPES } from '@h-hallows/core/lint';
+
+const ROOT = join(import.meta.dirname, '..');
 
 /** Re-imported per test, because the module reads `process.env` at call time. */
 async function schema() {
@@ -148,5 +151,26 @@ describe('the name gate', () => {
     delete process.env.NEXT_PUBLIC_NAME_IS_FILED;
     process.env.NEXT_PUBLIC_PHONE = '(310) 555-0101';
     expect(await schema()).toBeNull();
+  });
+});
+
+describe('the homepage renders it only when there is one', () => {
+  it('asks the schema, not the brand gate beside it', async () => {
+    /*
+     * THE LIVE SITE SHOWED THIS WITHIN THE HOUR. The condition was
+     * `brandBlockers().length === 0`, which returns true before launch by design — so
+     * the branch was taken, `businessSchema()` correctly returned null, and the homepage
+     * served `<script type="application/ld+json">null</script>`. Valid, harmless, and
+     * exactly the kind of thing a reviewer finds and then wonders what else is nearly
+     * right.
+     */
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync(join(ROOT, 'app/(marketing)/page.tsx'), 'utf8')
+      .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+    expect(page).toMatch(/\{schema \? \(/);
+    expect(page, 'the brand gate is deciding whether to emit structured data')
+      .not.toMatch(/brandBlockers\(\)\.length === 0 \? \(\s*<script/);
+    expect(page, 'the schema is stringified without being checked')
+      .not.toMatch(/JSON\.stringify\(businessSchema\(\)\)/);
   });
 });

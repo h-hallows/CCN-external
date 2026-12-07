@@ -17,6 +17,7 @@ export const metadata: Metadata = publicMetadata({
 const SERVICES = CARE_OPTIONS.filter((c) => c.value !== 'not_sure');
 
 export default function Home() {
+  const schema = businessSchema();
   return (
     <>
       {/*
@@ -27,10 +28,23 @@ export default function Home() {
         * is claimed until there is a correct name to claim it under, which is what
         * § 1812.533(b)(2) asks for.
         */}
-      {brandBlockers().length === 0 ? (
+      {/*
+        * THE CONDITION IS THE SCHEMA ITSELF, not the brand gate beside it, and the live
+        * site showed why within the hour of deploying: `brandBlockers()` returns nothing
+        * before launch, so this branch was taken, and `businessSchema()` correctly
+        * returned null — leaving `<script type="application/ld+json">null</script>` on
+        * the homepage. Valid, harmless, and exactly the kind of thing a reviewer finds
+        * and then wonders what else is nearly right.
+        *
+        * One question, asked once: is there a schema to publish? The module owns the
+        * answer — it withholds on an unfiled name, and refuses to emit a block naming a
+        * business with neither a street address nor a telephone, which is
+        * § 1812.533(b)(2) with nothing left of it.
+        */}
+      {schema ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(businessSchema()) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
         />
       ) : null}
 
