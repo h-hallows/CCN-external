@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import { getDb } from '@h-hallows/core/db';
 import { mailConfigured, sendMail } from '@h-hallows/core/mail';
+import { signInOrigin } from '@h-hallows/core/env';
 import { getPortalSession, hashToken, newToken, portalHome } from '@/lib/session';
 import { signOut } from '@/app/signOut';
 import { rateLimit } from '@/lib/rateLimit';
@@ -67,6 +68,34 @@ export default async function Login({
      */
     if (!mailConfigured()) redirect('/login?error=mail');
 
+    /*
+     * THE ORIGIN COMES FROM THE DEPLOYMENT, NEVER FROM THE REQUEST, and it is resolved
+     * HERE — before the address is looked up and before a token is minted.
+     *
+     * The link used to be built from the `Host` header further down this function:
+     *
+     *   const host = h.get('host') ?? 'localhost:3003';
+     *   const proto = h.get('x-forwarded-proto') ?? 'http';
+     *
+     * `Host` is whatever the caller sends. So one POST to this form carrying
+     * `Host: attacker.example` and a household's address made this platform mint a REAL
+     * single-use invite, write it to `portal_invites`, and email the family a link to
+     * the attacker's server. The family would see a link that works; following it hands
+     * over a session as them, with their case, their provider's details and the door
+     * code on the other side of it. No XSS, no interception, nothing to guess.
+     *
+     * Resolved before the write for the same reason the mail check above is: a refusal
+     * that has already issued an invite has spent one of a family's fifteen-minute
+     * windows on nothing. `signInOrigin` takes no request argument, so there is no
+     * parameter to get wrong.
+     */
+    let origin: string;
+    try {
+      origin = signInOrigin(process.env, 'portal');
+    } catch {
+      redirect('/login?error=origin');
+    }
+
     const email = String(formData.get('email') ?? '').trim().toLowerCase();
     const h = await headers();
 
@@ -120,9 +149,6 @@ export default async function Login({
               OR (u.role = 'partner'   AND ru.partner_id   IS NOT NULL))`,
         [email, hashToken(token), user.id],
       );
-      const host = h.get('host') ?? 'localhost:3003';
-      const proto = h.get('x-forwarded-proto') ?? 'http';
-
       /*
        * The outcome is deliberately not inspected. This page says the same thing to
        * every visitor, and a delivery failure is address-specific. Locally sendMail
@@ -134,7 +160,7 @@ export default async function Login({
         subject: 'Your sign-in link',
         text:
           'Here is your link.\n\n'
-          + `${proto}://${host}/invite/${token}\n\n`
+          + `${origin}/invite/${token}\n\n`
           + 'It works once and expires after fifteen minutes. If you did not ask for it, '
           + 'nothing has happened and you can ignore this.',
       });
@@ -152,6 +178,20 @@ export default async function Login({
         <p style={{ color: 'var(--crit)', fontSize: 'var(--step--1)' }}>
           Signing in is unavailable just now. Please call us and we will let you in by
           hand. Nothing is wrong with your account.
+        </p>
+      ) : null}
+
+      {/*
+        * Said to a FAMILY, so it names no variable. The console's own login page names
+        * `CONSOLE_URL` on the same failure, because the person reading that page is the
+        * operator; the person reading this one is a household, and a configuration name
+        * is both useless to them and a thing a passer-by can make this site announce.
+        * The deployment step is in README.md and LAUNCH.md.
+        */}
+      {params.error === 'origin' ? (
+        <p style={{ color: 'var(--crit)', fontSize: 'var(--step--1)' }}>
+          Signing in is unavailable just now. Please call us and we will let you in by
+          hand. Nothing is wrong with your account, and no link has been sent.
         </p>
       ) : null}
 

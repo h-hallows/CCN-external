@@ -124,13 +124,13 @@ beforeAll(async () => {
   // Inside the window, and one deliberately outside it.
   await db.query(
     `INSERT INTO coverage_gaps (case_id, on_date, block, note)
-     VALUES ($1, current_date + 2, 'AM', 'Imelda is away that morning')`, [caseId]);
+     VALUES ($1, (now() AT TIME ZONE 'America/Los_Angeles')::date + 2, 'AM', 'Imelda is away that morning')`, [caseId]);
   await db.query(
     `INSERT INTO coverage_gaps (case_id, on_date, block, resolved_provider_id)
-     VALUES ($1, current_date + 5, 'PM', $2)`, [caseId, alternateId]);
+     VALUES ($1, (now() AT TIME ZONE 'America/Los_Angeles')::date + 5, 'PM', $2)`, [caseId, alternateId]);
   await db.query(
     `INSERT INTO coverage_gaps (case_id, on_date, block)
-     VALUES ($1, current_date + 90, 'NOC')`, [caseId]);
+     VALUES ($1, (now() AT TIME ZONE 'America/Los_Angeles')::date + 90, 'NOC')`, [caseId]);
 
   // A disclosure and the referral it belongs to.
   const timeline = await one<{ id: string }>(
@@ -330,7 +330,7 @@ describe('the schedule shows the pattern and the gaps, and allocates nothing', (
      * repository has been read in the wrong zone.
      */
     await db.query(
-      `UPDATE credentials SET expires_on = current_date - 30 WHERE id = $1`, [cred.id]);
+      `UPDATE credentials SET expires_on = (now() AT TIME ZONE 'America/Los_Angeles')::date - 30 WHERE id = $1`, [cred.id]);
     return async () => {
       await db.query(`UPDATE credentials SET expires_on = $2 WHERE id = $1`,
         [cred.id, cred.expires_on]);
@@ -432,8 +432,8 @@ describe('eligibility reads the provider, rather than assuming one', () => {
     for (const type of ['cna_cert', 'tb_clearance', 'cpr_bls', 'live_scan']) {
       await db.query(
         `INSERT INTO credentials (provider_id, type, verified_on, verified_by, verification_source, expires_on)
-         VALUES ($1, $2::credential_type, current_date, 'W7 fixture', 'issuing_body',
-                 current_date + 400)`,
+         VALUES ($1, $2::credential_type, (now() AT TIME ZONE 'America/Los_Angeles')::date, 'W7 fixture', 'issuing_body',
+                 (now() AT TIME ZONE 'America/Los_Angeles')::date + 400)`,
         [p.id, type]);
     }
     // Everything their type needs, and nothing driving needs.
@@ -444,10 +444,10 @@ describe('eligibility reads the provider, rather than assuming one', () => {
 
     await db.query(
       `INSERT INTO credentials (provider_id, type, verified_on, verified_by, verification_source, expires_on)
-       VALUES ($1, 'auto_insurance', current_date, 'W7 fixture', 'issuing_body',
-               current_date + 400),
-              ($1, 'drivers_license', current_date, 'W7 fixture', 'issuing_body',
-               current_date + 400)`, [p.id]);
+       VALUES ($1, 'auto_insurance', (now() AT TIME ZONE 'America/Los_Angeles')::date, 'W7 fixture', 'issuing_body',
+               (now() AT TIME ZONE 'America/Los_Angeles')::date + 400),
+              ($1, 'drivers_license', (now() AT TIME ZONE 'America/Los_Angeles')::date, 'W7 fixture', 'issuing_body',
+               (now() AT TIME ZONE 'America/Los_Angeles')::date + 400)`, [p.id]);
     expect(
       (await eligibleProviderIds([p.id])).has(p.id),
       'and is still excluded once the driving credentials are on file',
@@ -461,8 +461,8 @@ describe('eligibility reads the provider, rather than assuming one', () => {
     for (const type of ['cna_cert', 'tb_clearance', 'cpr_bls', 'live_scan']) {
       await db.query(
         `INSERT INTO credentials (provider_id, type, verified_on, verified_by, verification_source, expires_on)
-         VALUES ($1, $2::credential_type, current_date, 'W7 fixture', 'issuing_body',
-                 current_date + 400)`,
+         VALUES ($1, $2::credential_type, (now() AT TIME ZONE 'America/Los_Angeles')::date, 'W7 fixture', 'issuing_body',
+                 (now() AT TIME ZONE 'America/Los_Angeles')::date + 400)`,
         [p.id, type]);
     }
     expect(

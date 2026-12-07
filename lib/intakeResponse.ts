@@ -7,12 +7,101 @@
  */
 import type { ZodError } from 'zod';
 
+/**
+ * How much body an unauthenticated stranger may send to these three routes.
+ *
+ * WHAT WAS WRONG. `readBody` called `request.json()` or `request.formData()` with no
+ * limit of any kind. A Next route handler has no default body cap — the 1 MB limit
+ * people remember belongs to the old `pages/api` runtime — so these three routes, which
+ * take no credential and are linked from the homepage, parsed whatever arrived into
+ * memory. A single POST of a few hundred megabytes of JSON is enough to take a function
+ * instance down, and `zod` 3.25 carries its own memory-exhaustion advisory for large
+ * inputs, which lands after the parse rather than before it.
+ *
+ * 64 KB is two orders of magnitude more than the largest honest submission these forms
+ * can make: /apply is the biggest, with three checkbox groups and two free-text fields,
+ * and a filled one is a couple of kilobytes. The limit is here rather than per route
+ * because all three share this function, and a per-route number is a number three
+ * places can disagree about.
+ *
+ * WHY THE DECLARED LENGTH IS NOT ENOUGH. `content-length` is a claim, and a chunked
+ * request does not carry one at all. So it is checked first — it refuses the cheap case
+ * without reading a byte — and then the stream is counted as it arrives and cancelled
+ * the moment it goes over. Neither check alone is the control.
+ */
+export const BODY_LIMIT_BYTES = 64 * 1024;
+
+/** Thrown by `readBody`, and turned into a 413 by `tooLarge()`. */
+export class BodyTooLarge extends Error {
+  constructor() {
+    super(`request body exceeds ${BODY_LIMIT_BYTES} bytes`);
+    this.name = 'BodyTooLarge';
+  }
+}
+
+/** The body as bytes, never more than the limit of them. */
+async function readCapped(request: Request, limit: number): Promise<Uint8Array> {
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > limit) throw new BodyTooLarge();
+
+  const reader = request.body?.getReader();
+  if (!reader) return new Uint8Array();
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > limit) {
+      // Stop reading. Without this the sender keeps streaming into a buffer we have
+      // already decided to refuse, which is the attack rather than a side effect of it.
+      await reader.cancel().catch(() => undefined);
+      throw new BodyTooLarge();
+    }
+    chunks.push(value);
+  }
+
+  const joined = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) { joined.set(chunk, at); at += chunk.byteLength; }
+  return joined;
+}
+
 export async function readBody(request: Request): Promise<Record<string, unknown>> {
   const type = request.headers.get('content-type') ?? '';
+  const bytes = await readCapped(request, BODY_LIMIT_BYTES);
+
   if (type.includes('application/json')) {
-    return (await request.json()) as Record<string, unknown>;
+    /*
+     * `JSON.parse` rather than `request.json()`, because the body has already been read
+     * and counted. A malformed body throws here exactly as it did before, and the route
+     * turns it into the same 400.
+     */
+    const text = new TextDecoder().decode(bytes);
+    const parsed: unknown = text.trim() === '' ? {} : JSON.parse(text);
+    return (parsed ?? {}) as Record<string, unknown>;
   }
-  const form = await request.formData();
+
+  /*
+   * THE PARSE IS THE PLATFORM'S, OVER BYTES WE HAVE ALREADY COUNTED.
+   *
+   * The body is handed back to a fresh `Request` so that `formData()` does the parsing.
+   * Writing a urlencoded parser here would have been shorter and would have dropped
+   * `multipart/form-data` — which is what `FormData` sends, is what the suite's own
+   * fixtures send, and is a shape a browser can be told to use by one attribute on a
+   * form. A cap is not a reason to narrow what the three public forms accept; it is a
+   * reason to stop reading at 64 KB, which has already happened by this line.
+   */
+  const buffered = new Request('http://intake.local/', {
+    method: 'POST',
+    headers: { 'content-type': type || 'application/x-www-form-urlencoded' },
+    // `.buffer` because a Uint8Array view is not a `BodyInit` under this TypeScript lib
+    // while its ArrayBuffer is. Same bytes, no copy.
+    body: bytes.buffer as ArrayBuffer,
+  });
+  const form = await buffered.formData();
   const out: Record<string, unknown> = {};
   for (const [key, value] of form.entries()) {
     if (typeof value !== 'string') continue;
@@ -143,6 +232,44 @@ export function limited(): Response {
       message: 'Too many submissions from here just now. Please call us instead.',
     },
     { status: 429 },
+  );
+}
+
+/**
+ * A body that is not what it said it was.
+ *
+ * 400 rather than 503: `{"name":` and nothing else is the caller's mistake, and the
+ * sentence is the one `rejected()` uses for an object-level refusal, because to the
+ * person on the other end the two are the same event — the form did not go through and
+ * it was not something they typed into a field.
+ */
+export function rejectedBody(): Response {
+  return Response.json(
+    {
+      ok: false,
+      message: 'We could not read that form. Please try again, or call us and we will '
+        + 'take the details directly.',
+    },
+    { status: 400 },
+  );
+}
+
+/**
+ * 413, and it says what to do instead.
+ *
+ * Not `failed()`: a refusal that says "we could not record that just now" to somebody
+ * who sent two megabytes of pasted text invites them to press the button again. And not
+ * silence either — a person who overran a limit is usually a person with a lot to say
+ * about their mother's care, not an attacker.
+ */
+export function tooLarge(): Response {
+  return Response.json(
+    {
+      ok: false,
+      message: 'That form is larger than we can accept. If you pasted a long note, '
+        + 'please shorten it or call us and we will take the details directly.',
+    },
+    { status: 413 },
   );
 }
 

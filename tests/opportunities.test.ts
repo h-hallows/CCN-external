@@ -110,7 +110,7 @@ beforeAll(async () => {
     `INSERT INTO cases (household_id, status, care, urgency, schedule, hours_per_week,
                         starts_on, needs_profile, household_profile)
      VALUES ($1, 'referred', 'companion', 'routine',
-             ARRAY['Mon:AM','Wed:AM'], 12, current_date + 7,
+             ARRAY['Mon:AM','Wed:AM'], 12, (now() AT TIME ZONE 'America/Los_Angeles')::date + 7,
              'She would like someone there for breakfast and a walk.',
              'The side gate code is easier than the front door.')
      RETURNING id`, [household.id])).id;
@@ -293,7 +293,7 @@ describe('engagements are the provider\'s own record', () => {
 
   it('withholds it again once the engagement ends', async () => {
     await db.query(
-      `UPDATE cases SET status = 'ended', ended_on = current_date,
+      `UPDATE cases SET status = 'ended', ended_on = (now() AT TIME ZONE 'America/Los_Angeles')::date,
                         ended_by = 'household', end_reason = 'care_no_longer_needed'
         WHERE id = $1`, [engagedCaseId]);
     try {

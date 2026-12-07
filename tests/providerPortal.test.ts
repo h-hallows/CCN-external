@@ -327,7 +327,7 @@ describe('a provider hands documents in; it does not verify itself', () => {
     // missing or expired, and a stale re-check is neither. The provider is the one
     // person who can chase it, so they are told.
     await db.query(
-      `UPDATE credentials SET verified_on = current_date - 400
+      `UPDATE credentials SET verified_on = (now() AT TIME ZONE 'America/Los_Angeles')::date - 400
         WHERE provider_id = $1 AND type = 'lvn_license'`, [myProviderId]);
     const standing = await credentialStanding(me);
     expect(standing!.stale).toContain('lvn_license');
@@ -378,7 +378,7 @@ describe('the fee schedule and its seven-day embargo', () => {
       await db.query(
         `INSERT INTO fee_schedules (version, max_fee_pct, payment_terms, body,
                                     posted_at, effective_from)
-         VALUES (9001, 15, 'Net 15', 'body', now(), current_date + 3)`);
+         VALUES (9001, 15, 'Net 15', 'body', now(), (now() AT TIME ZONE 'America/Los_Angeles')::date + 3)`);
     } catch { denied = true; }
     expect(denied, 'the seven-day embargo was not enforced').toBe(true);
   });
@@ -388,7 +388,7 @@ describe('the fee schedule and its seven-day embargo', () => {
       `INSERT INTO fee_schedules (version, max_fee_pct, payment_terms, body,
                                   posted_at, effective_from)
        VALUES (9002, 15, 'Net 15', 'The fee is charged to the household.',
-               now(), current_date + ($1)::int)
+               now(), (now() AT TIME ZONE 'America/Los_Angeles')::date + ($1)::int)
        RETURNING id`,
       [EMBARGO_DAYS + 1]);
     // A provider sees a schedule once it is recorded as delivered to them —
@@ -450,7 +450,7 @@ describe('the fee schedule and its seven-day embargo', () => {
       `INSERT INTO fee_schedules (version, max_fee_pct, payment_terms, body,
                                   posted_at, effective_from)
        VALUES (9003, 20, 'Net 7', 'Posted but not handed to anyone.',
-               now(), current_date + 30)`);
+               now(), (now() AT TIME ZONE 'America/Los_Angeles')::date + 30)`);
     const schedules = await feeSchedulesFor(me);
     expect(schedules.map((s) => s.version)).not.toContain(9003);
   });

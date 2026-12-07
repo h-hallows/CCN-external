@@ -198,7 +198,7 @@ beforeAll(async () => {
   await db.query(
     `INSERT INTO rate_ranges
        (service_key, credential_level, low, high, effective_from, posted_at, posted_by)
-     VALUES ('respite', 'cna', 31, 37, current_date - 1, now(), 'an operator')`,
+     VALUES ('respite', 'cna', 31, 37, (now() AT TIME ZONE 'America/Los_Angeles')::date - 1, now(), 'an operator')`,
   );
 
   /*

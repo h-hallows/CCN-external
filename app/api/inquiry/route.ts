@@ -4,7 +4,10 @@ import { CONFIRMATION, InquirySchema } from '@/lib/schemas/intake';
 import { recordInquiry } from '@/lib/intake';
 import { rateLimit } from '@/lib/rateLimit';
 import { notifyOperator } from '@/lib/notify';
-import { accepted, failed, limited, readBody, rejected, silentlyDropped } from '@/lib/intakeResponse';
+import {
+  accepted, BodyTooLarge, failed, limited, readBody, rejected, rejectedBody,
+  silentlyDropped, tooLarge,
+} from '@/lib/intakeResponse';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +34,18 @@ export async function POST(request: NextRequest): Promise<Response> {
    * body answers the question first, and the strict schema still refuses everything
    * else.
    */
-  const body = await readBody(request);
+  /*
+   * The body is read under a 64 KB cap (`BODY_LIMIT_BYTES`), because this route takes no
+   * credential and anyone can reach it. Over the cap is a 413 that says what to do
+   * instead; a malformed body is the 400 the schema would have given anyway.
+   */
+  let body: Record<string, unknown>;
+  try {
+    body = await readBody(request);
+  } catch (err) {
+    if (err instanceof BodyTooLarge) return tooLarge();
+    return rejectedBody();
+  }
   if (typeof body.honeypot === 'string' && body.honeypot.trim() !== '') {
     return silentlyDropped();
   }

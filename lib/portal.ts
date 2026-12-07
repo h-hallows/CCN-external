@@ -9,7 +9,9 @@
 import { eligibility } from '@h-hallows/core/domain';
 import type { CredentialType } from '@h-hallows/core/schema';
 import type { Tx } from '@h-hallows/core/db';
-import { asPortalUser, forEligibilityCheck } from './portalDb';
+import {
+  asPortalUser, credentialsForEligibility, providersForEligibility,
+} from './portalDb';
 import type { PortalSession } from './session';
 
 export interface BenchProvider {
@@ -147,20 +149,8 @@ export async function eligibleProviderIds(
   const wanted = [...new Set(providerIds)].filter(Boolean);
   if (wanted.length === 0) return new Set();
 
-  const rows = await forEligibilityCheck((op) => op.query<{
-    id: string; type: string; transports: boolean; status: string;
-  }>(
-    `SELECT id, type::text AS type, transports, status::text AS status
-       FROM providers
-      WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`,
-    [wanted],
-  ));
-  const creds = await forEligibilityCheck((op) => op.query<CredRow>(
-    `SELECT provider_id, type::text AS type, expires_on::text
-       FROM credentials
-      WHERE deleted_at IS NULL AND provider_id = ANY($1::uuid[])`,
-    [wanted],
-  ));
+  const rows = await providersForEligibility(wanted);
+  const creds = await credentialsForEligibility(wanted);
 
   const out = new Set<string>();
   for (const p of rows) {
@@ -212,13 +202,7 @@ export async function currentBenches(
 
   // Outside the household's claim: they cannot see `credentials`, and should not. Only
   // the resulting boolean reaches them. See forEligibilityCheck.
-  const creds = await forEligibilityCheck((op) => op.query<CredRow>(
-    `SELECT provider_id, type::text AS type, expires_on::text
-       FROM credentials
-      WHERE deleted_at IS NULL
-        AND provider_id = ANY($1::uuid[])`,
-    [items.map((i) => i.provider_id)],
-  ));
+  const creds = await credentialsForEligibility(items.map((i) => i.provider_id));
 
   const byShortlist = new Map<string, Bench>();
   for (const item of items) {
@@ -329,15 +313,7 @@ export async function benchProvider(
      * UTC, so at six in the morning Pacific it is still yesterday and a clearance that
      * lapsed overnight would read as live.
      */
-    const creds = await forEligibilityCheck((op) => op.query<{ type: string; verified_on: string }>(
-      `SELECT type::text AS type, verified_on::text
-         FROM credentials
-        WHERE provider_id = $1 AND deleted_at IS NULL
-          AND (expires_on IS NULL
-               OR expires_on >= (now() AT TIME ZONE 'America/Los_Angeles')::date)
-        ORDER BY type`,
-      [providerId],
-    ));
+    const creds = await credentialsForEligibility([providerId], { liveOnly: true });
 
     return asPortalUser(session, async (tx) => {
       const [extra] = await tx.query<{ availability: string[] }>(

@@ -62,7 +62,7 @@ beforeAll(async () => {
   await db.query(
     `INSERT INTO rate_ranges
        (service_key, credential_level, low, high, effective_from, posted_at, posted_by)
-     VALUES ('respite', 'cna', 31, 37, current_date - 1, now(), 'an operator')`);
+     VALUES ('respite', 'cna', 31, 37, (now() AT TIME ZONE 'America/Los_Angeles')::date - 1, now(), 'an operator')`);
   /*
    * Posted and not yet in force. The same shape as the fee schedule's seven-day
    * embargo: a band whose date has not arrived is a decision taken, not a price anybody
@@ -72,7 +72,7 @@ beforeAll(async () => {
   await db.query(
     `INSERT INTO rate_ranges
        (service_key, credential_level, low, high, effective_from, posted_at, posted_by)
-     VALUES ('hospice_support', 'rn', 91, 97, current_date + 30, now(), 'an operator')`);
+     VALUES ('hospice_support', 'rn', 91, 97, (now() AT TIME ZONE 'America/Los_Angeles')::date + 30, now(), 'an operator')`);
   bandPosted = await render();
 });
 
@@ -204,7 +204,7 @@ describe('a band is published only once it is somebody\'s and in force', () => {
   it('never shows one the seed wrote, which nobody at this registry posted', async () => {
     const [seeded] = await db.query<{ service_key: string; low: string; high: string }>(
       `SELECT service_key, low::text, high::text FROM rate_ranges
-        WHERE posted_by = 'seed' AND effective_from <= current_date LIMIT 1`);
+        WHERE posted_by = 'seed' AND effective_from <= (now() AT TIME ZONE 'America/Los_Angeles')::date LIMIT 1`);
     expect(seeded, 'the fixture has no seeded band to be excluded').toBeTruthy();
     const low = Number(seeded!.low).toFixed(0);
     const high = Number(seeded!.high).toFixed(0);

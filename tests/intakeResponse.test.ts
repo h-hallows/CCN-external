@@ -17,7 +17,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  accepted, failed, limited, readBody, rejected, silentlyDropped,
+  accepted, BODY_LIMIT_BYTES, BodyTooLarge, failed, limited, readBody, rejected,
+  rejectedBody, silentlyDropped, tooLarge,
 } from '@/lib/intakeResponse';
 import { z } from 'zod';
 
@@ -75,6 +76,117 @@ describe('readBody', () => {
   it('treats a request with no content-type as a form', async () => {
     const body = await readBody(formRequest([['name', 'A']]));
     expect(body).toEqual({ name: 'A' });
+  });
+});
+
+describe('how much body a stranger may send', () => {
+  /*
+   * WHAT THIS CLOSES. `readBody` called `request.json()` / `request.formData()` with no
+   * limit, and a Next route handler has no default one — the 1 MB people remember
+   * belongs to the old `pages/api` runtime. These three routes take no credential and
+   * are linked from the homepage, so a single POST of a few hundred megabytes was parsed
+   * into memory, and `zod` 3.25 carries its own memory-exhaustion advisory that lands
+   * after the parse rather than before it.
+   *
+   * The tests are on the TWO checks, because neither is the control on its own: a
+   * declared `content-length` refuses the cheap case without reading a byte, and a
+   * chunked request carries no length at all and has to be counted as it arrives.
+   */
+  const payload = (bytes: number) => 'x'.repeat(bytes);
+
+  it('accepts a submission far larger than any honest one', async () => {
+    // /apply is the biggest form here and a filled one is a couple of kilobytes.
+    const body = JSON.stringify({ name: payload(8 * 1024) });
+    const req = new Request('https://example.test/api/apply', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body,
+    });
+    const read = await readBody(req);
+    expect(String(read.name)).toHaveLength(8 * 1024);
+  });
+
+  it('refuses a declared length over the cap without reading the body', async () => {
+    /*
+     * The stream never produces a byte and never ends. So a `readBody` that waited for
+     * the body would hang here and this test would time out rather than fail — the
+     * rejection IS the assertion that the declared length was enough to refuse on.
+     *
+     * An earlier version also asserted that `pull` was never called, and that was an
+     * assertion about undici: constructing a `Request` from a stream may start pulling
+     * before anything of ours runs. What we control is whether we wait for it.
+     */
+    const stream = new ReadableStream<Uint8Array>({
+      pull() { return new Promise(() => {}); },
+    });
+    const req = new Request('https://example.test/api/inquiry', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'content-length': String(BODY_LIMIT_BYTES + 1),
+      },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+
+    await expect(readBody(req)).rejects.toThrow(BodyTooLarge);
+  });
+
+  it('refuses a body that goes over the cap with no length declared', async () => {
+    /*
+     * The case the header check cannot see. `content-length` is a claim, and a chunked
+     * request does not carry one — so the count has to happen as the bytes arrive.
+     */
+    const chunk = new TextEncoder().encode(payload(16 * 1024));
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent >= 8) { controller.close(); return; }
+        sent += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    const req = new Request('https://example.test/api/inquiry', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+
+    await expect(readBody(req)).rejects.toThrow(BodyTooLarge);
+    // And it stopped early rather than draining all 128 KB: five 16 KB chunks is the
+    // first total over 64 KB.
+    expect(sent).toBeLessThan(8);
+  });
+
+  it('tells the person what to do instead, with a 413', async () => {
+    const res = tooLarge();
+    const body = await res.json() as { ok: boolean; message: string };
+    expect(res.status).toBe(413);
+    expect(body.ok).toBe(false);
+    // A person who overran this is usually somebody with a lot to say about their
+    // mother's care, not an attacker, so the sentence offers the telephone.
+    expect(body.message).toMatch(/call us/i);
+    expect(body.message).not.toMatch(/\d+ ?(bytes|KB|kB)/);
+  });
+
+  it('turns an unreadable body into a 400 rather than a 503', async () => {
+    const res = rejectedBody();
+    expect(res.status).toBe(400);
+    const body = await res.json() as { ok: boolean; message: string };
+    expect(body.message).toMatch(/could not read that form/i);
+  });
+
+  it('is caught by all three public routes', () => {
+    /*
+     * The cap is in a shared function, so the regression is a route that forgets to
+     * catch it: an uncaught `BodyTooLarge` is a 500, which tells a stranger that
+     * something broke rather than that they sent too much.
+     */
+    for (const route of ['inquiry', 'refer', 'apply']) {
+      const src = readFileSync(join(ROOT, `app/api/${route}/route.ts`), 'utf8');
+      expect(src, `${route} does not catch the cap`)
+        .toMatch(/catch \(err\) \{\s*\n?\s*if \(err instanceof BodyTooLarge\) return tooLarge\(\);/);
+      expect(src, `${route} does not refuse an unreadable body`).toContain('rejectedBody()');
+    }
   });
 });
 

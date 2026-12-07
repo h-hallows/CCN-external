@@ -101,6 +101,12 @@ describe('every variable this application reads is written down somewhere', () =
    * purpose, and a new name belongs in `.env.example` rather than here.
    */
   const NOT_FOR_AN_OPERATOR: Record<string, string> = {
+    CI: 'set by GitHub Actions. scripts/check-core-pin.mjs reads it to decide whether '
+      + 'an unreachable github.com is a failure or a shrug: in CI the network is a '
+      + 'given, and on a laptop it is not. Never part of a deployment.',
+    CORE_REMOTE: 'read only by scripts/check-core-pin.mjs, and only so its own test can '
+      + 'point it at a local repository with known tags and assert the exit codes '
+      + 'without a network. The default is the real remote.',
     NODE_ENV: 'set by the framework and the host. Writing it into an env file is a way '
       + 'to run a production build in development by accident — and in this application '
       + 'production is what makes the mail driver fail closed.',
