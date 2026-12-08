@@ -123,6 +123,41 @@ describe('the claims this platform may render', () => {
     }
   });
 
+  /*
+   * And a channel claim must not render on a page of this application either — the
+   * mirror of the check core keeps over `claimsOn`. The `<Claim>` component renders
+   * whatever id it is given, so this is what stops somebody putting the review request's
+   * wording on a marketing page because it reads well.
+   */
+  it('renders no channel-only claim in any page or component', () => {
+    const channelOnly = CLAIMS
+      .filter((c) => c.surfaces.length > 0 && c.surfaces.every((s) => s.startsWith('email:')))
+      .map((c) => c.id);
+    expect(channelOnly.length, 'nothing is channel-only, so this asserts nothing')
+      .toBeGreaterThan(0);
+
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+        if (entry.name.startsWith('.')) continue;
+        const next = join(dir, entry.name);
+        if (entry.isDirectory()) { walk(next); continue; }
+        if (/\.tsx?$/.test(entry.name)) files.push(next);
+      }
+    };
+    walk('app');
+    walk('components');
+    walk('content');
+
+    for (const file of files) {
+      const text = readFileSync(join(ROOT, file), 'utf8');
+      for (const id of channelOnly) {
+        expect(text, `${file} renders ${id}, which only goes out by email`)
+          .not.toContain(id);
+      }
+    }
+  });
+
   it('names routes that exist in this application', () => {
     /*
      * A claim registered against `/faq` when no such route exists is a claim nobody will
@@ -145,6 +180,17 @@ describe('the claims this platform may render', () => {
     const missing: string[] = [];
     for (const claim of CLAIMS) {
       for (const surface of claim.surfaces) {
+        /*
+         * A CHANNEL IS NOT A ROUTE AND NOT THIS APPLICATION'S CONCERN. `email:<name>`
+         * arrived with T58 — the review request template is a public sentence that goes
+         * out in an email from the console and never renders on a page here. A check
+         * that demanded a route for it would be asking this repository to account for a
+         * surface it does not own.
+         *
+         * Skipped rather than listed in PLANNED, which is for routes that will exist.
+         * This one never will, and putting it there would be a promise to build a page.
+         */
+        if (surface.startsWith('email:')) continue;
         if (surface === '*' || routes.has(surface) || PLANNED.has(surface)) continue;
         missing.push(`${claim.id} -> ${surface}`);
       }

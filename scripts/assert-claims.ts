@@ -32,6 +32,62 @@ import { LEGAL_PAGES } from '../content/legal/dates';
 
 const ROOT = join(import.meta.dirname, '..');
 
+/**
+ * The two resolvers that answer without a connection.
+ *
+ * Shared between both paths rather than duplicated, because a copy here and a copy
+ * below is how the offline check quietly stops matching the real one — and the offline
+ * check is the one that runs on every preview build.
+ */
+function resolversWithoutADatabase(): Pick<ClaimResolvers, 'testExists' | 'readText'> {
+  return {
+    async testExists(testId) {
+      /*
+       * EXISTENCE, NOT PASSING. A production build that ran every invariant test
+       * against the deployment's own database would be a different and much worse idea.
+       * Passing is enforced by CI, which runs both suites on every push; this asks
+       * whether the test somebody bound a public sentence to is still there under that
+       * name.
+       *
+       * Two places, and the first is a list rather than a directory: core's suite is not
+       * installed, because its `files` field ships `src`, `migrations` and
+       * `INVARIANTS.md`. It ships `INVARIANT_TEST_IDS` as data instead, with its own
+       * test asserting the list matches its suite in both directions. This repository's
+       * own suite is searched as a directory, because it is right here.
+       */
+      if (isInvariantTestId(testId)) return true;
+      const { readdir } = await import('node:fs/promises');
+      let entries: string[];
+      try { entries = await readdir(join(ROOT, 'tests')); } catch { return false; }
+      /*
+       * THE ID AS A TEST NAME, NOT AS TEXT ANYWHERE IN THE FILE — and the weaker check
+       * was here until a sabotage pass went looking for it.
+       *
+       * This asked `text.includes(testId)`, and the file that declares the test also
+       * explains in its header which claim binds to it, quoting the id. So renaming the
+       * describe block left the gate green: the sentence was un-bound and the build
+       * resolved it against a comment. Core's own `tests/claims.test.ts` had the same
+       * flaw and was fixed in v0.35.0; this is the second copy, found by trying it.
+       *
+       * Matched on the `it(` / `describe(` title, which is the only place an id names a
+       * test rather than merely mentioning one.
+       */
+      const declares = new RegExp(
+        String.raw`(?:it|describe)\(\s*['"\`]\s*` + testId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      );
+      for (const entry of entries) {
+        if (!/\.test\.tsx?$/.test(entry)) continue;
+        const text = await readFile(join(ROOT, 'tests', entry), 'utf8');
+        if (declares.test(text)) return true;
+      }
+      return false;
+    },
+    async readText(path) {
+      try { return await readFile(join(ROOT, path), 'utf8'); } catch { return null; }
+    },
+  };
+}
+
 async function main(): Promise<void> {
   /*
    * THE LEGAL PAGES FIRST, BECAUSE THEY NEED NO DATABASE. T50: a terms page with no
@@ -51,10 +107,43 @@ async function main(): Promise<void> {
 
   const config = resolveDatabaseConfig(process.env);
   if (config.driver !== 'postgres') {
+    /*
+     * THE BINDINGS THAT NEED NO DATABASE ARE STILL RESOLVED, which this used to skip
+     * along with the rest — and the skip was the whole gate, not half of it.
+     *
+     * A `test` binding asks whether a named test still exists, and a `citation` binding
+     * asks whether a file of statutory text is still there. Neither needs a connection.
+     * Both are exactly the kind of thing that breaks silently: a renamed describe block
+     * un-binds a public sentence, and nothing anywhere notices until somebody reads the
+     * register. Skipping them on a preview build meant the only environment that checked
+     * them was the one that already had a database — so the check ran in production and
+     * nowhere a change could be caught before it got there.
+     *
+     * The record and measurement bindings genuinely cannot run here, and the message
+     * says which half ran.
+     */
+    const offline: ClaimResolvers = {
+      ...resolversWithoutADatabase(),
+      async countRecords() {
+        throw new Error('no database');
+      },
+      async measure() {
+        throw new Error('no database');
+      },
+    };
+    const needsNothing = CLAIMS.filter(
+      (c) => c.binding.via === 'test' || c.binding.via === 'citation',
+    );
+    const report = await assertClaims(needsNothing, offline);
+    const byId = new Map(needsNothing.map((c) => [c.id, c] as const));
+    for (const result of report.results) {
+      console.log(`  ${describeResult(byId.get(result.id)!, result)}`);
+    }
     console.log(
-      'claims: no DATABASE_URL, so the record and measurement bindings cannot be '
-      + 'resolved. Skipping — a marketing build without a database is legitimate, and '
-      + 'the deployment that serves the claims has one.',
+      `claims: ${report.results.length} structural and statutory bindings resolve. No `
+      + 'DATABASE_URL, so the record and measurement bindings were not checked — a '
+      + 'marketing build without a database is legitimate, and the deployment that '
+      + 'serves those claims has one.',
     );
     return;
   }
@@ -64,6 +153,7 @@ async function main(): Promise<void> {
     handle.query<T>(sql, params);
 
   const resolvers: ClaimResolvers = {
+    ...resolversWithoutADatabase(),
     async countRecords(table, predicate) {
       try {
         /*
@@ -91,38 +181,6 @@ async function main(): Promise<void> {
         );
       }
       return measurement(query);
-    },
-    async testExists(testId) {
-      /*
-       * EXISTENCE, NOT PASSING, and the difference is stated rather than glossed. A
-       * production build that ran every invariant test against the deployment's own
-       * database would be a different and much worse idea. Passing is enforced by CI,
-       * which runs both suites on every push; this asks whether the test somebody bound
-       * a public sentence to is still there under that name.
-       *
-       * TWO PLACES, AND THE FIRST ONE IS A LIST RATHER THAN A DIRECTORY. Core's suite is
-       * not installed — its `files` field ships `src`, `migrations` and `INVARIANTS.md` —
-       * so the first version of this looked in a `node_modules/@h-hallows/core/tests`
-       * that does not exist and failed two claims for a packaging reason. Core now ships
-       * `INVARIANT_TEST_IDS` as data, with its own test asserting the list matches its
-       * suite in both directions.
-       *
-       * This repository's own suite is searched as a directory, because it is right
-       * here.
-       */
-      if (isInvariantTestId(testId)) return true;
-      const { readdir } = await import('node:fs/promises');
-      let entries: string[];
-      try { entries = await readdir(join(ROOT, 'tests')); } catch { return false; }
-      for (const entry of entries) {
-        if (!/\.test\.tsx?$/.test(entry)) continue;
-        const text = await readFile(join(ROOT, 'tests', entry), 'utf8');
-        if (text.includes(testId)) return true;
-      }
-      return false;
-    },
-    async readText(path) {
-      try { return await readFile(join(ROOT, path), 'utf8'); } catch { return null; }
     },
   };
 
