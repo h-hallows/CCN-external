@@ -1,7 +1,7 @@
 /**
  * `/api/health` — the body a deployer reads when something is wrong.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seededDb } from '@h-hallows/core/testing';
 import type { DbHandle } from '@h-hallows/core/db';
 
@@ -53,5 +53,44 @@ describe('the health probe says which migrations the deployment runs on', () => 
       );
     }
     expect(await migrationState()).toMatchObject({ ok: true });
+  });
+});
+
+/**
+ * Whether anybody can sign in, which this endpoint could not report.
+ *
+ * The state it was written for was live: database healthy, every brand blocker clear,
+ * `ok: true` within reach — and no family, nurse or partner able to receive a sign-in
+ * link, because `RESEND_API_KEY` and `MAIL_FROM` were unset on the deployment. Working
+ * that out took an afternoon and a probe of the login page's own error banner.
+ */
+describe('sign-in readiness', () => {
+  it('reports the driver and a sentence naming what to set', async () => {
+    // Outside production an unconfigured mailer prints to the console, which is a
+    // working driver — so the failure this reports only exists in production.
+    // `vi.stubEnv` rather than assigning: NODE_ENV is not a plain writable property on
+    // `process.env` and `Object.defineProperty` is refused outright.
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('RESEND_API_KEY', '');
+    vi.stubEnv('MAIL_FROM', '');
+    try {
+      const { GET } = await import('@/app/api/health/route');
+      const body = await (await GET()).json() as {
+        signIn: { ok: boolean; mail: string; problem: string | null };
+      };
+      expect(body.signIn.ok).toBe(false);
+      expect(body.signIn.mail).toBe('none');
+      expect(body.signIn.problem).toMatch(/RESEND_API_KEY|MAIL_FROM/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('never returns a key, only the driver name', async () => {
+    const { GET } = await import('@/app/api/health/route');
+    const text = await (await GET()).text();
+    for (const leak of ['RESEND_API_KEY=', 're_', 'smtp://', 'postgres://']) {
+      expect(text, `the health body carries "${leak}"`).not.toContain(leak);
+    }
   });
 });

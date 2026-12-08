@@ -11,6 +11,7 @@
  * database line above already says whether those surfaces work. A list of what is
  * guarded is only ever useful to somebody deciding where to push.
  */
+import { mailConfigured, mailDriver, mailMisconfiguration } from '@h-hallows/core/mail';
 import { databaseAvailable, migrationState } from '@/lib/availability';
 import {
   brandBlockers, contactResolved, indexable, legalNameResolved, nameIsFiled,
@@ -25,6 +26,24 @@ export async function GET(): Promise<Response> {
   const blockers = brandBlockers();
   const migrations = await migrationState();
 
+  /*
+   * WHETHER A FAMILY, A NURSE OR A PARTNER CAN GET IN AT ALL — added 8 December 2026,
+   * after an afternoon spent working out from the outside why nobody could sign in to
+   * either application. The answer was one unset variable, and it was reportable from
+   * nowhere: this endpoint could say the database was healthy and every brand blocker
+   * clear on a deployment where no portal link could ever be delivered.
+   *
+   * The driver name and a sentence, never a key. The sentence is `mailMisconfiguration`,
+   * which is the same text the sign-in page shows and names the variable to set.
+   */
+  const mailProblem = mailConfigured() ? null : mailMisconfiguration();
+  const signIn = {
+    ok: !mailProblem && db.ok,
+    mail: mailDriver(),
+    problem: mailProblem
+      ?? (db.ok ? null : 'Signing in needs the database, which is not available.'),
+  };
+
   const body = {
     /*
      * A DEPLOYMENT BEHIND ON MIGRATIONS IS NOT OK, and this is the one line that makes
@@ -37,6 +56,13 @@ export async function GET(): Promise<Response> {
      */
     ok: db.ok && blockers.length === 0 && (migrations.ok || !db.ok),
     database: db.ok ? 'ok' : db.reason,
+    /*
+     * NOT IN `ok`. The marketing pages serve without a database and without a mailer,
+     * and that is a legitimate state for this deployment — `ok` is about whether what
+     * is configured is coherent, and an unconfigured mailer is a step not yet taken
+     * rather than a deployment at odds with itself. Reported, loudly, and not conflated.
+     */
+    signIn,
     /**
      * Which migrations this deployment is running on — names only, and the first few
      * that are missing. They reach production by a person running `db:migrate` with the

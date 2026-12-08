@@ -489,10 +489,17 @@ describe('the health route reports configuration by name, never by value', () =>
      * names — which are in a public repository and name no person, no household and no
      * row. It is here because migrations reach production by hand and nothing else
      * reported whether a release's schema actually exists.
+     *
+     * `signIn` arrived on 8 December 2026 for the same shape of reason: this endpoint
+     * could report a healthy database and a clear brand on a deployment where no family,
+     * nurse or partner could receive a sign-in link, because the mailer was unset.
+     * Working that out took an afternoon and a probe of the login page's error banner.
+     * It carries a driver NAME and a sentence that names a variable — never a key, and
+     * nothing about any address.
      */
     expect(Object.keys(body).sort()).toEqual([
       'brand', 'database', 'marketingPagesServeWithoutADatabase', 'migrations', 'ok',
-      'unfilledConfiguration',
+      'signIn', 'unfilledConfiguration',
     ]);
 
     /*
