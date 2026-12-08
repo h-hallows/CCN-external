@@ -865,6 +865,56 @@ fieldset[id] {
 }
 
 /*
+ * THE TELEPHONE NUMBER, AT THE SIZE SOMEBODY CAN READ IT — work order 04 T65.
+ *
+ * The review called printing the number the highest-value change it found on either
+ * property, and on the live WordPress site the number exists ONLY as a `tel:` link
+ * behind the words "Let's Chat". A sixty-two-year-old researching on a laptop who
+ * intends to call from her mobile cannot read the number off the screen. A concierge
+ * service whose defining promise is speaking to a real person had hidden the way to
+ * speak to a real person behind a euphemism.
+ *
+ * So: the digits, at the body size rather than the small size the rest of the header
+ * uses, tabular so they do not shift between glyphs, and `white-space: nowrap` because
+ * a telephone number broken across two lines is a number somebody misdials. Nothing here
+ * is a font-size reduction — at 200% browser zoom this line grows with everything else,
+ * which is the test the review set and which a fixed pixel size would fail.
+ */
+.site-head .head-phone {
+  font-size: var(--step-0);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.site-head .head-phone:hover,
+.site-head .head-phone:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/*
+ * STICKY, AND THE REASON IT IS THE WHOLE HEADER RATHER THAN THE NUMBER ALONE. A floating
+ * telephone pill is a pattern from a different kind of site, and it covers content on a
+ * phone in landscape — which is the orientation somebody uses one-handed in a corridor.
+ * Making the header sticky keeps the number, the wordmark and the one action together at
+ * the top of the viewport, and it costs a line of CSS rather than a component.
+ *
+ * `position: sticky` and not `fixed`: fixed takes the header out of flow, so the first
+ * heading on every page would sit underneath it and anchor links would land in the wrong
+ * place. Sticky needs no compensating padding and no scroll listener.
+ */
+@media (min-height: 30rem) {
+  .site-head-sticky {
+    position: sticky;
+    top: 0;
+    /* Above the page, below a dialog. The design system has no z-index scale yet, and
+       one value in one place is honest about that. */
+    z-index: 20;
+  }
+}
+
+/*
  * A figure read at a glance — a rate band, a number of areas. Mono, because these are
  * data and the rest of the page is not.
  */

@@ -20,13 +20,15 @@
  * in a public write path. And no price anywhere: the rate is the provider's and stays
  * negotiable with the household (I5).
  */
+import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   Confirmation, ErrorSummary, errorsOf, Field, Group, Honeypot, inputStyle, postIntake,
   Submit, twoUp, useIntake,
 } from '@/components/intakeForm';
 import {
-  AREA_OPTIONS, CARE_OPTIONS, PAYMENT_OPTIONS, RELATIONSHIP_OPTIONS, URGENCY_OPTIONS,
+  AREA_OPTIONS, CARE_OPTIONS, PAYMENT_OPTIONS, RELATIONSHIP_OPTIONS, requestLabel,
+  URGENCY_OPTIONS,
 } from '@/lib/vocabulary';
 
 export function EnquiryForm({ careType, area }: { careType?: string; area?: string }) {
@@ -39,6 +41,16 @@ export function EnquiryForm({ careType, area }: { careType?: string; area?: stri
    */
   const path = usePathname();
   const errors = errorsOf(result);
+  /*
+   * WHAT THEY HAVE PICKED, so the button can say it — T66. Held in state rather than
+   * read at submit time because the label has to change as they choose, which is the
+   * whole point: the action named after the thing they came for is the one they press.
+   *
+   * Seeded from the prop, which is how a crossed landing page arrives with the care type
+   * already chosen — somebody who followed "skilled nursing in Century City" has
+   * answered this question before the form rendered.
+   */
+  const [chosenCare, setChosenCare] = useState<string | undefined>(careType);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -111,6 +123,7 @@ export function EnquiryForm({ careType, area }: { careType?: string; area?: stri
             <select
               id="careType" name="careType" required
               defaultValue={careType ?? ''} style={inputStyle(errors.careType)}
+              onChange={(event) => setChosenCare(event.currentTarget.value)}
             >
               <option value="" disabled>Choose one</option>
               {CARE_OPTIONS.map((c) => (
@@ -249,7 +262,36 @@ export function EnquiryForm({ careType, area }: { careType?: string; area?: stri
       <input type="hidden" name="sourcePath" value={path} />
 
       <Honeypot />
-      <Submit label="Send this to us" sendingLabel="Sending…" result={result} />
+      {/*
+        * THE BUTTON SAYS WHAT THE VISITOR IS ASKING FOR — T66. The live WordPress site's
+        * button says "Send my question", which is the lowest-intent action available and
+        * invites the lowest-intent submission. Somebody arranging care for a parent being
+        * discharged on Friday is not asking a question.
+        *
+        * AND THE COMPLIANCE BRANCH IS NOT SENT WITH THE FORM, which is a correction to
+        * the first version of this. A hidden `disclosureBranch` field was added here, on
+        * the reasoning that the CTA and the branch are one decision and the decision
+        * should be carried. Two things were wrong with it.
+        *
+        * The schemas are `.strict()` on purpose — an unknown key is a rejection — so
+        * posting the extra field would have refused every enquiry with "Unrecognized
+        * key", which is the exact failure the `rejected()` helper's own comment
+        * describes.
+        *
+        * And it should not be sent even if it were accepted. The branch decides which
+        * statutory disclosure a referral owes, and a client-supplied value is one a
+        * caller can set: a hand-rolled POST could claim `domestic_services` for a
+        * skilled-nursing enquiry and the console would be reading the caller's
+        * characterisation of a statutory question. The branch is a pure function of
+        * `careType`, which IS in the payload — so the server derives it with the same
+        * function this button uses, and the two cannot disagree because they are the
+        * same code.
+        */}
+      <Submit
+        label={requestLabel(chosenCare)}
+        sendingLabel="Sending…"
+        result={result}
+      />
 
       <p style={{ marginTop: '1.25rem', fontSize: 'var(--step--1)', color: 'var(--ink-3)' }}>
         Sending this does not commit you to anything. We are a referral registry: we

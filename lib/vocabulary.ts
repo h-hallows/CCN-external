@@ -18,7 +18,9 @@
  * here until somebody chooses the household's wording for it, rather than quietly
  * disappearing from every public form.
  */
-import { AREAS, CARE_LABEL as CORE_CARE_LABEL, areaLabel } from '@h-hallows/core/domain';
+import {
+  AREAS, CARE_LABEL as CORE_CARE_LABEL, areaLabel, isSkilled,
+} from '@h-hallows/core/domain';
 import type { CareType } from '@h-hallows/core/schema';
 import { CARE_TYPES, URGENCIES } from '@/lib/schemas/intake';
 
@@ -158,3 +160,44 @@ export const SPECIALTY_OPTIONS: Option[] = [
 export const CORE_CARE_KEYS = Object.keys(CORE_CARE_LABEL).sort();
 export const PUBLIC_CARE_KEYS = Object.keys(PUBLIC_CARE_LABEL).sort();
 export const URGENCY_KEYS = [...URGENCIES].sort();
+
+/**
+ * What to call the action, branched by the kind of care — work order 04 T66.
+ *
+ * THE LIVE SITE'S BUTTON SAYS "SEND MY QUESTION", which is the lowest-intent action
+ * available and invites the lowest-intent submission. Somebody arranging care for a
+ * parent being discharged on Friday is not asking a question; they are asking for a
+ * nurse, and a button that says so converts a different visitor.
+ *
+ * THE CTA AND THE COMPLIANCE BRANCH ARE THE SAME DECISION, which is the reason this
+ * lives beside the vocabulary rather than in the component. Whether a referral is a
+ * nursing referral decides which statutory disclosure attaches to it — Chapter 7's
+ * residence disclosure and § 1812.524's physician requirement, or the § 1812.5095
+ * domestic-worker set — and that question is answered by the care type the visitor
+ * picked. Making the decision once, early, and carrying it is cheaper and safer than
+ * asking it again at the referral.
+ *
+ * `not_sure` deliberately gets the neutral label. A visitor who does not know what they
+ * need must not be handed a button that implies they have chosen a nurse, because the
+ * disclosure branch would then be wrong from the first click.
+ */
+export function requestLabel(careType: string | undefined): string {
+  if (!careType) return 'Request care';
+  if (isSkilled(careType)) return 'Request a nurse';
+  if (careType === 'not_sure') return 'Request care';
+  return 'Request a caregiver';
+}
+
+/**
+ * Which statutory branch a care type puts the referral on.
+ *
+ * Returned as a value rather than a boolean so the caller cannot silently read it as
+ * "is this urgent" or "is this expensive": the only question it answers is which
+ * disclosures the referral will owe.
+ */
+export type DisclosureBranch = 'chapter_7_nursing' | 'domestic_services' | 'undecided';
+
+export function disclosureBranch(careType: string | undefined): DisclosureBranch {
+  if (!careType || careType === 'not_sure') return 'undecided';
+  return isSkilled(careType) ? 'chapter_7_nursing' : 'domestic_services';
+}

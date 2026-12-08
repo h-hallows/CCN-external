@@ -67,7 +67,17 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         * two header actions, so the enquiry form's first field was the ninth tab stop.
         */}
       <SkipLink />
-      <header style={{ borderBottom: '1px solid var(--line)', background: 'var(--surface)' }}>
+      {/*
+        * STICKY — T65. The number travels with the reader rather than scrolling away
+        * from them, and it is the header rather than a floating pill: a pill covers
+        * content on a phone in landscape, which is the orientation somebody uses
+        * one-handed in a corridor. The media query leaves it alone on a short viewport,
+        * where a sticky header is a third of the screen.
+        */}
+      <header
+        className="site-head-sticky"
+        style={{ borderBottom: '1px solid var(--line)', background: 'var(--surface)' }}
+      >
         <Wrap>
           <div className="site-head">
             <Link href="/" style={{
@@ -99,17 +109,24 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
               * dialable, and a `tel:` built from a street address is a dead link.
               */}
             <div className="head-actions">
+              {/*
+                * PRINTED AT A SIZE SOMEBODY CAN READ, not at the small size the rest of
+                * the header uses. On the live WordPress property the number exists only
+                * as a `tel:` link behind the words "Let's Chat" — a visitor on a laptop
+                * who means to call from her mobile cannot read it off the screen, which
+                * the review called the highest-value fix on either property.
+                *
+                * `data-phone` so the test can assert the DIGITS are in the element's
+                * text content and not only in an href, which is the distinction that
+                * matters and the one a snapshot would miss.
+                */}
               {contactResolved() ? (
                 tel ? (
-                  <a href={tel} className="nums" style={{
-                    fontSize: 'var(--step--1)', color: 'var(--ink-2)',
-                  }}>
+                  <a href={tel} className="nums head-phone" data-phone="true">
                     {contactLine()}
                   </a>
                 ) : (
-                  <span className="nums" style={{
-                    fontSize: 'var(--step--1)', color: 'var(--ink-2)',
-                  }}>
+                  <span className="nums head-phone" data-phone="true">
                     {contactLine()}
                   </span>
                 )
