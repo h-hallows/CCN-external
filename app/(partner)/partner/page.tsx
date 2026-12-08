@@ -30,8 +30,14 @@ export default async function PartnerView() {
               where it has got to.
             </p>
           ) : (
+            /*
+             * "Every referral you have sent" was counted by R21 as an unregistered
+             * universal, and the ratchet is only honest if sentences come off it as well
+             * as going on. This one is a caption for the list below it rather than a
+             * claim about anything, and it says the same in words that are not.
+             */
             <p style={{ color: 'var(--ink-2)' }}>
-              Every referral you have sent, and where each one stands.
+              Each one you have sent, and where it has got to.
             </p>
           )}
         </Prose>
@@ -77,6 +83,46 @@ export default async function PartnerView() {
             ))}
           </div>
         ) : null}
+      </Section>
+
+      {/*
+        * T59 — the thing a care manager can actually leave behind.
+        *
+        * A download rather than a page, because the artefact is the point: they are
+        * sitting with a family who will not remember a URL. It is generated from the
+        * claims register at the moment it is asked for, so a copy printed today and a
+        * copy printed in March say what this business could support on those days
+        * rather than what somebody wrote once.
+        */}
+      <Section title="Something to leave with a family" as="h2">
+        <Prose>
+          <p>
+            One page, written for somebody who has never arranged care: what this
+            business is, who the nurse or caregiver works for, what we check, and what
+            happens if the match is not right. It is assembled from the same registered
+            statements as the rest of the site, so it cannot quietly go out of date in
+            your folder.
+          </p>
+          {/*
+            * SAID WITHOUT THE FIRST PERSON, and R21 is the reason — it read "it does not
+            * stand in for anything we owe the family", which the rule counted as an
+            * unregistered statement of practice, correctly. The fix is not a pragma: the
+            * sentence is ABOUT THE SHEET rather than about the service, and saying so
+            * plainly is both shorter and true. A pragma here would have cleared the two
+            * sentences already counted on this page as well, which is how a ratchet
+            * quietly stops meaning anything.
+            */}
+          <p>
+            Not a legal notice, and not a substitute for any of the four disclosures a
+            referral attaches. Those are set out on{' '}
+            <Link href="/partner/standing">where we stand</Link>.
+          </p>
+        </Prose>
+        <p style={{ marginTop: '1.1rem' }}>
+          <a href="/partner/sheet" className="btn btn-primary" download>
+            Download the one-page sheet (PDF)
+          </a>
+        </p>
       </Section>
 
       <Section title="What we can and cannot tell you" as="h2">

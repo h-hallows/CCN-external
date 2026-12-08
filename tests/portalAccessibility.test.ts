@@ -109,6 +109,16 @@ const SCREENS: Screen[] = [
   { route: '/pro/fee-schedule', file: 'app/(provider)/pro/fee-schedule/page.tsx', role: 'provider' },
   { route: '/pro/resume', file: 'app/(provider)/pro/resume/page.tsx', role: 'provider' },
   { route: '/partner', file: 'app/(partner)/partner/page.tsx', role: 'partner' },
+  {
+    route: '/partner/availability',
+    file: 'app/(partner)/partner/availability/page.tsx',
+    role: 'partner',
+  },
+  {
+    route: '/partner/standing',
+    file: 'app/(partner)/partner/standing/page.tsx',
+    role: 'partner',
+  },
 ];
 
 /** Route to the html a signed-in person's browser receives for it. */

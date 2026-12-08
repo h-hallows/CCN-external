@@ -112,6 +112,13 @@ export async function recordPartnerReferral(
     partnerRole: input.partnerRole,
     partnerPhone: input.partnerPhone,
     partnerEmail: input.partnerEmail,
+    /*
+     * T59. Under the key migration 0059's CHECK names, so a value the schema took and
+     * the database does not know is a refused INSERT rather than a stored string nobody
+     * can group by. A FACT THEY STATED, never an authority claim — core's
+     * `src/domain/continuity.ts` says why, and `partner_referrals()` does not consult it.
+     */
+    continuity: input.continuity,
     patientInitials: input.patientInitials,
     consentConfirmed: input.consentNote,
     confirmedAt: new Date().toISOString(),

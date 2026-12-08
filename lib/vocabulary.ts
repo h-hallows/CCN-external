@@ -19,7 +19,8 @@
  * disappearing from every public form.
  */
 import {
-  AREAS, CARE_LABEL as CORE_CARE_LABEL, areaLabel, isSkilled,
+  AREAS, CARE_LABEL as CORE_CARE_LABEL, CONTINUITY_LABEL, CONTINUITY_ROLES,
+  areaLabel, isSkilled,
 } from '@h-hallows/core/domain';
 import type { CareType } from '@h-hallows/core/schema';
 import { CARE_TYPES, URGENCIES } from '@/lib/schemas/intake';
@@ -103,6 +104,31 @@ export const PAYMENT_OPTIONS: Option[] = [
   { value: 'va', label: 'Veterans’ benefits' },
   { value: 'not_sure', label: 'Not sure yet' },
 ];
+
+/**
+ * How long the referring professional stays in this family's life — T59.
+ *
+ * DERIVED, never retyped. The values are core's `CONTINUITY_ROLES` and the labels are
+ * core's, because migration 0059 puts a CHECK on `inquiries.referrer -> continuity` and
+ * a sixth option invented here is a referral that posts something the database refuses.
+ *
+ * NO PER-OPTION NOTE, and the first draft of this had five of them — a sentence under
+ * each answer saying what we would do about it. Every one was a statement of practice
+ * this field does not need in order to work: the field exists so the operator knows who
+ * else is listening, and five promises about follow-up are five things to keep true. The
+ * one sentence worth saying is why we ask, and it is said once, on the form.
+ *
+ * WHY THE REGISTRY ASKS AT ALL, since a form field has to earn its place: a discharge
+ * planner is gone when the patient leaves the building, and a geriatric care manager is
+ * still there in March. The fourteen-day re-referral window is invoked by the household,
+ * and a family with a care manager will often say it to the care manager — so knowing in
+ * advance who else is listening is the difference between hearing about a bad match on
+ * day nine and not hearing about it.
+ */
+export const CONTINUITY_OPTIONS: Option[] = CONTINUITY_ROLES.map((value) => ({
+  value,
+  label: CONTINUITY_LABEL[value],
+}));
 
 export const PARTNER_ROLE_OPTIONS: Option[] = [
   { value: 'discharge_planner', label: 'Discharge planner' },

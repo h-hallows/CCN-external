@@ -38,11 +38,19 @@ export default async function PartnerLayout({ children }: { children: React.Reac
               {DISPLAY_NAME}
             </Link>
             {/*
-              * One link, and it is to the form. There is no balance, no statement and
-              * no rewards tab, because there is nothing to put in one — § 1812.531.
+              * Three links, and what is still not among them is the point: no balance,
+              * no statement, no rewards tab, because there is nothing to put in one —
+              * § 1812.531. T59 added the two a care manager needs, and both are things
+              * to READ rather than things to earn.
               */}
-            <nav style={{ display: 'flex', gap: '1.1rem', fontSize: 'var(--step--1)' }}>
+            <nav style={{ display: 'flex', flexWrap: 'wrap', gap: '1.1rem', fontSize: 'var(--step--1)' }}>
               <Link href="/refer" style={{ color: 'var(--ink-2)' }}>Refer a patient</Link>
+              <Link href="/partner/availability" style={{ color: 'var(--ink-2)' }}>
+                Who we have
+              </Link>
+              <Link href="/partner/standing" style={{ color: 'var(--ink-2)' }}>
+                Where we stand
+              </Link>
             </nav>
             <PortalContact />
             <span className="label" style={{ marginLeft: 'auto' }}>{session.displayName}</span>

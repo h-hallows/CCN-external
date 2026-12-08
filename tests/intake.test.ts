@@ -44,6 +44,8 @@ const VALID_REFERRAL = {
   partnerRole: 'discharge_planner',
   partnerPhone: '(626) 555-0100',
   partnerEmail: 'd.hwang@example.org',
+  // T59. Required, so a fixture without it is a 400 rather than the 202 this asserts.
+  continuity: 'handover_at_discharge',
   patientInitials: 'JM',
   careType: 'post_surgical',
   area: 'beverly_hills',

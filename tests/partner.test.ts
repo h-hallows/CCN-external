@@ -72,6 +72,7 @@ describe('a first referral needs no account', () => {
     partnerRole: 'discharge_planner' as const,
     partnerPhone: '(310) 555-0100',
     partnerEmail: 'planner@example.com',
+    continuity: 'handover_at_discharge' as const,
     patientInitials: 'J.T.',
     careType: 'post_surgical' as const,
     area: 'brentwood',
@@ -246,6 +247,10 @@ describe('there is nowhere to put a referral payment', () => {
       partnerEmail: 'p@example.com', patientInitials: 'A.B.',
       careType: 'post_surgical', area: 'brentwood', urgency: 'routine',
       contactName: 'A Son', contactPhone: '(310) 555-0101', consentNote: true,
+      // Every other field valid, including the one T59 added — so the refusal below
+      // is about the smuggled key and nothing else. A fixture that is missing a
+      // required field passes this test for the wrong reason.
+      continuity: 'handover_at_discharge',
       commission: 500,
     });
     expect(parsed.success).toBe(false);
@@ -289,6 +294,7 @@ describe('attributing a referral to the partner who sent it', () => {
     partnerRole: 'discharge_planner' as const,
     partnerPhone: '(626) 555-0100',
     partnerEmail: 'planner@example.com',
+    continuity: 'handover_at_discharge' as const,
     patientInitials: 'R.K.',
     contactName: 'Ruth Keating',
     contactPhone: '(626) 555-7788',

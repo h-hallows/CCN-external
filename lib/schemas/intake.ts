@@ -7,6 +7,7 @@
  * not a posture worth having at that boundary.
  */
 import { z } from 'zod';
+import { CONTINUITY_ROLES } from '@h-hallows/core/domain';
 
 /*
  * EVERY RULE CARRIES ITS OWN SENTENCE, BECAUSE THE DEFAULT ONE IS NOT ENGLISH.
@@ -132,6 +133,19 @@ export const PartnerReferralSchema = z.object({
   partnerEmail: z.string().trim()
     .email('That email address looks incomplete — it is how we come back to you.')
     .max(200, 'That email address is longer than we can store.'),
+  /*
+   * T59 — the continuity relationship, and it is REQUIRED.
+   *
+   * Required because `not_settled` is on the list. A field that can be skipped and a
+   * field with an "I do not know yet" answer collect the same information from somebody
+   * who does not know, and only one of them tells the operator the difference between
+   * "not asked" and "asked, and the answer is that it is not settled".
+   *
+   * The vocabulary is core's and so is the CHECK in migration 0059, so a value this
+   * enum would accept and the database would not cannot exist:
+   * `tests/vocabulary.test.ts` holds the two lists together.
+   */
+  continuity: z.enum(CONTINUITY_ROLES, choose('how long you stay involved')),
   patientInitials: z.string().trim()
     .min(1, 'Initials are enough, and they are all we want at this stage.')
     .max(8, 'Initials only, please — not a name. The rest belongs on the call.'),

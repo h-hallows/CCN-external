@@ -23,13 +23,17 @@
  * been discarding them: a rejected referral showed one generic sentence and left a
  * planner guessing which of fourteen fields had been refused.
  */
+import { useState } from 'react';
 import {
   Confirmation, ErrorSummary, errorsOf, Field, Group, groupErrorId, Honeypot, inputStyle,
   postIntake, Submit, twoUp, useIntake,
 } from '@/components/intakeForm';
 import {
-  AREA_OPTIONS, CARE_OPTIONS, PARTNER_ROLE_OPTIONS, PARTNER_URGENCY_OPTIONS,
+  AREA_OPTIONS, CARE_OPTIONS, CONTINUITY_OPTIONS, PARTNER_ROLE_OPTIONS,
+  PARTNER_URGENCY_OPTIONS,
 } from '@/lib/vocabulary';
+import { Claim } from '@/components/Claim';
+import { continuesAfterPlacement, isContinuityRole } from '@h-hallows/core/domain';
 
 /**
  * Written once because it is both the legend and the root of the error's id. Two copies
@@ -60,6 +64,13 @@ export function PartnerReferralForm({
 }) {
   const [result, setResult] = useIntake();
   const errors = errorsOf(result);
+  /*
+   * The one piece of state on this form, and it buys one sentence: the re-referral
+   * window, said to the professional who is in a position to hear about a bad match
+   * first. Somebody who hands over at discharge cannot act on it and is not told it,
+   * which is the difference between addressing a reader and reciting at them.
+   */
+  const [continuity, setContinuity] = useState('');
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -144,6 +155,61 @@ export function PartnerReferralForm({
             <input id="partnerEmail" name="partnerEmail" type="email" required maxLength={200}
               defaultValue={you?.email ?? ''} style={inputStyle(errors.partnerEmail)} />
           </Field>
+        </div>
+
+        {/*
+          * T59 — THE FIELD A CARE MANAGER IS THE REASON FOR.
+          *
+          * A discharge planner's involvement ends when the patient leaves the building.
+          * A geriatric care manager is engaged by the family and is still there in
+          * March, and the two need different things from us. Asked here, once, rather
+          * than inferred from the role above — "Geriatric care manager" is a job title
+          * and this is a question about this family.
+          *
+          * It grants nothing. What a professional may be told about a family is the
+          * family's decision, recorded as a consent and revocable, and
+          * `partner_referrals()` does not read this field at all. Said in the hint,
+          * because somebody choosing the first option could reasonably assume the
+          * opposite.
+          */}
+        <div style={{ marginTop: '1.25rem' }}>
+          <Field
+            id="continuity"
+            label="How long you stay involved"
+            errors={errors.continuity}
+          >
+            <select
+              id="continuity"
+              name="continuity"
+              required
+              value={continuity}
+              onChange={(e) => setContinuity(e.target.value)}
+              style={inputStyle(errors.continuity)}
+            >
+              <option value="" disabled>Choose one</option>
+              {CONTINUITY_OPTIONS.map((c) => (
+                <option key={c.value} value={c.value}>{c.label}</option>
+              ))}
+            </select>
+          </Field>
+          <p style={{
+            margin: '.45rem 0 0', fontSize: 'var(--step--1)', color: 'var(--ink-3)',
+            maxWidth: 'var(--measure)',
+          }}>
+            So it is on the record who else is in this family&rsquo;s life, and who to
+            ask. It is not a permission &mdash; what may be shared with you is the
+            family&rsquo;s decision, and theirs to withdraw.
+          </p>
+          {isContinuityRole(continuity) && continuesAfterPlacement(continuity) ? (
+            <p style={{
+              margin: '.7rem 0 0', fontSize: 'var(--step--1)',
+              borderLeft: '2px solid var(--line)', paddingLeft: '.8rem',
+              maxWidth: 'var(--measure)',
+            }}>
+              <Claim id="service.rereferral-14d" /> Often you will hear that first, and
+              the family are the ones who tell us.
+            </p>
+          ) : null}
         </div>
       </Group>
 
