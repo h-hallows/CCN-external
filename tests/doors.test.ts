@@ -162,10 +162,39 @@ describe('the sitemap lists what the site has', () => {
    * never appear in the sitemap, because the list is written by hand in lib/site.ts
    * and nothing compared it to the filesystem.
    */
-  it('names every fixed marketing route', () => {
+  /**
+   * Routes that exist and are deliberately NOT in the sitemap, with the reason.
+   *
+   * A list of one, and it has to be a list rather than a special case in the loop: the
+   * next route somebody withholds should have to write down why, in the same place.
+   */
+  const WITHHELD_FROM_SITEMAP: Record<string, string> = {
+    '/about': 'The founder page — work order 04 T63. It refuses to render in production '
+      + 'until every fact on it has been supplied by her, so today the route 404s there. '
+      + 'A sitemap entry for a page that answers 404 is worse than no entry: it tells a '
+      + 'crawler the site is broken rather than that the page is not ready. It goes in '
+      + 'the list on the day she fills it in.',
+  };
+
+  it('names every fixed marketing route, or says why not', () => {
     const listed = new Set(MARKETING_ROUTES.map((r) => r.path));
     for (const route of marketingRoutes()) {
+      if (route in WITHHELD_FROM_SITEMAP) continue;
       expect(listed.has(route), `${route} exists and is not in MARKETING_ROUTES`).toBe(true);
+    }
+  });
+
+  it('withholds only routes that genuinely refuse to render', () => {
+    /*
+     * The exception above could be used to hide a page somebody forgot to list, so it is
+     * checked rather than trusted: a withheld route has to have a production gate in its
+     * own source. `/about` calls `notFound()` while any fact is unsupplied.
+     */
+    for (const route of Object.keys(WITHHELD_FROM_SITEMAP)) {
+      const file = join(ROOT, `app/(marketing)${route}/page.tsx`);
+      const source = readFileSync(file, 'utf8');
+      expect(source, `${route} is withheld from the sitemap and serves anyway`)
+        .toMatch(/notFound\(\)/);
     }
   });
 

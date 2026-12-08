@@ -155,6 +155,14 @@ const ROUTES: Route[] = [
   { path: '/for-partners', module: '@/app/(marketing)/for-partners/page' },
   { path: '/privacy', module: '@/app/(marketing)/privacy/page' },
   { path: '/terms', module: '@/app/(marketing)/terms/page' },
+  /*
+   * The founder page, which in a production build refuses to render until every fact on
+   * it has been supplied by her — so what this walk renders is the development form,
+   * with its five marked pending blocks. That is worth asserting rather than skipping:
+   * the blocks are what somebody filling the page in will be looking at, and they have
+   * to be reachable and readable like anything else here.
+   */
+  { path: '/about', module: '@/app/(marketing)/about/page' },
   {
     path: '/enquire',
     module: '@/app/(marketing)/enquire/page',

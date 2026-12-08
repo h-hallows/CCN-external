@@ -99,8 +99,8 @@ describe('every signed-in route group gets the strict policy', () => {
    * nothing, and that is worth stating rather than deriving.
    */
   const PRERENDERED = [
-    '/apply', '/care', '/enquire', '/for-partners', '/for-providers', '/how-it-works',
-    '/pricing', '/privacy', '/refer', '/terms', '/vetting',
+    '/about', '/apply', '/care', '/enquire', '/for-partners', '/for-providers',
+    '/how-it-works', '/pricing', '/privacy', '/refer', '/terms', '/vetting',
   ];
 
   it('finds the route segments, so an empty walk cannot pass', () => {

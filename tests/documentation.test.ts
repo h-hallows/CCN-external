@@ -154,6 +154,18 @@ describe('every variable this application reads is written down somewhere', () =
 
   const used = envNamesUnder([
     join(REPO, 'app'), join(REPO, 'lib'), join(REPO, 'components'), join(REPO, 'scripts'),
+    /*
+     * `content/` WAS MISSING, and it took a variable nothing appeared to read to show
+     * it. `content/operator.ts` reads the five founder-page facts, and this scan
+     * reported them as declared-but-unread — which is the sweep describing nothing
+     * rather than finding something, the same shape as the two name sweeps that were
+     * anchored at the front and refused almost nothing.
+     *
+     * The directory is not only prose: `content/crossed/` holds the ten curated pages'
+     * data and `content/statutory/` holds the texts, both of which are code that can
+     * read configuration.
+     */
+    join(REPO, 'content'),
   ]);
 
   it('found the variables at all, so an empty scan cannot pass', () => {
