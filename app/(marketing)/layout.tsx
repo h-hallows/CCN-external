@@ -8,6 +8,7 @@ import {
 import { telHref } from '@/lib/site';
 import { hoursLine } from '@/lib/hours';
 import { NotPublished } from '@/components/NotPublished';
+import { Track } from '@/components/Track';
 import type { Metadata } from 'next';
 
 /*
@@ -153,6 +154,14 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
           </div>
         </Wrap>
       </header>
+
+      {/*
+        * THE ONE MOUNTED THING THAT MEASURES ANYTHING — T70. It renders nothing, loads
+        * nothing from anywhere else, and watches elements the pages mark themselves. It
+        * is here rather than in the root layout so that the portal and the apply flow,
+        * which are behind a session and are not a funnel, are not instrumented at all.
+        */}
+      <Track />
 
       <Main>
         <Wrap>{children}</Wrap>

@@ -4,7 +4,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbHandle } from '@h-hallows/core/db';
 import { seededDb } from '@h-hallows/core/testing';
 import {
@@ -391,5 +391,55 @@ describe('the public write paths run as ccn_app', () => {
      */
     expect(source).not.toMatch(/RETURNING/i);
     expect(source).toMatch(/randomUUID\(\)/);
+  });
+});
+
+/**
+ * The failure direction is a decision per call site, not a property of the module.
+ *
+ * The limiter's own argument ends by saying that a path whose unauthenticated write has
+ * a cost beyond an operator's attention "should get its own limiter rather than this
+ * one's failure direction being reversed underneath the enquiry form". `/api/event`
+ * (T70) is that path, so the direction became an option rather than a constant — and
+ * these two assert both halves, because an option with one tested branch is a constant
+ * with extra steps.
+ */
+describe('the limiter fails in the direction its caller asked for', () => {
+  /*
+   * The database is made unreachable by replacing `getDb` rather than by pointing
+   * `DATABASE_URL` somewhere dead, which was the first attempt and silently proved
+   * nothing: the suite's handle is already open by the time this runs, so the limiter
+   * queried the live fixture, succeeded, and returned the answer that happens to match
+   * "allowed through". A test for a catch block has to reach the catch block.
+   */
+  function limiterWithNoDatabase() {
+    vi.resetModules();
+    vi.doMock('@h-hallows/core/db', () => ({
+      getDb: async () => { throw new Error('ECONNREFUSED'); },
+    }));
+    return import('@/lib/rateLimit');
+  }
+
+  const caller = () => new Request('http://localhost:3003/api/x', {
+    method: 'POST',
+    headers: { 'x-forwarded-for': '198.51.100.7' },
+  });
+
+  afterEach(() => {
+    vi.doUnmock('@h-hallows/core/db');
+    vi.resetModules();
+  });
+
+  it('lets an enquiry through when it cannot check, which is the default', async () => {
+    const { rateLimit } = await limiterWithNoDatabase();
+    await expect(rateLimit(caller(), { key: 'inquiry', max: 5, windowSec: 600 }))
+      .resolves.toBe(false);
+  });
+
+  it('refuses a measurement when it cannot check', async () => {
+    const { rateLimit } = await limiterWithNoDatabase();
+    await expect(rateLimit(caller(), {
+      key: 'event', max: 60, windowSec: 60, onUnavailable: 'deny',
+    })).resolves.toBe(true);
   });
 });

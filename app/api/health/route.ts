@@ -11,7 +11,7 @@
  * database line above already says whether those surfaces work. A list of what is
  * guarded is only ever useful to somebody deciding where to push.
  */
-import { databaseAvailable } from '@/lib/availability';
+import { databaseAvailable, migrationState } from '@/lib/availability';
 import {
   brandBlockers, contactResolved, indexable, legalNameResolved, nameIsFiled,
 } from '@/lib/brand';
@@ -23,10 +23,27 @@ export const dynamic = 'force-dynamic';
 export async function GET(): Promise<Response> {
   const db = await databaseAvailable();
   const blockers = brandBlockers();
+  const migrations = await migrationState();
 
   const body = {
-    ok: db.ok && blockers.length === 0,
+    /*
+     * A DEPLOYMENT BEHIND ON MIGRATIONS IS NOT OK, and this is the one line that makes
+     * the check worth having. Reporting the drift and still answering 200 would put the
+     * fact in a body nobody reads; a 503 is what a deployer looks at.
+     *
+     * Only when the database answered. `migrations.ok === false` with reason
+     * 'unavailable' is the no-database case, which the line above already reports and
+     * which is a legitimate state for the marketing pages.
+     */
+    ok: db.ok && blockers.length === 0 && (migrations.ok || !db.ok),
     database: db.ok ? 'ok' : db.reason,
+    /**
+     * Which migrations this deployment is running on — names only, and the first few
+     * that are missing. They reach production by a person running `db:migrate` with the
+     * production connection string, and until this existed nothing reported whether
+     * that had happened for any given release.
+     */
+    migrations,
     brand: {
       legalName: legalNameResolved(),
       contact: contactResolved(),

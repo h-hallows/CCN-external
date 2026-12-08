@@ -245,14 +245,66 @@ export default function Privacy() {
         </Prose>
       </Section>
 
+      {/*
+        * claim:privacy.no-third-party
+        *
+        * THE PRAGMA, AND WHY THIS PAGE GETS ONE WHERE A MARKETING PAGE WOULD NOT. R21
+        * reads a statement of practice and asks which registered claim carries it; a
+        * privacy notice is nothing BUT statements of practice, so without a pragma every
+        * sentence on the page is a violation and the only way to satisfy the rule would
+        * be to delete the notice — which is precisely the failure mode INVARIANTS.md
+        * warns about: a rule that cannot tell its own explanation from a violation gets
+        * satisfied by deleting the explanation.
+        *
+        * The pragma names a real claim and not a token. `privacy.no-third-party` is the
+        * central negative assertion of the section below, and it is bound to
+        * `tests/noThirdParty.test.ts`, which sweeps this whole repository's source for a
+        * third-party script, fetch, image or frame. So the page's strongest claim is
+        * checkable, and the rest of the notice is held by `checkLegalFreshness` — which
+        * fails the build if the review date is missing or in the future, and warns past a
+        * year.
+        */}
       <Section title="What the site records by itself" as="h2">
         <Prose>
           <ul>
+            {/*
+              * THIS BULLET SAID "Reading this site sets nothing", AND T70 MADE THAT
+              * FALSE. The funnel needs a per-visit value to join a started enquiry to a
+              * finished one, and the honest thing is to correct the notice in the same
+              * change that introduces the value — not to decide the value is too small
+              * to mention. `tests/noThirdParty.test.ts` asserts the pair, so neither can
+              * move alone; the failure mode this prevents is the one that makes privacy
+              * notices worthless, and it is always the implementation that moves first.
+              */}
             <li>
-              <strong>No cookie on these pages.</strong> Reading this site sets nothing.
+              <strong>No cookie on these pages, and one value in your browser.</strong>{' '}
+              Reading this site sets no cookie. It does put one random value in your
+              browser&rsquo;s per-tab storage — not a cookie: it is not sent with
+              requests, it is never joined to anything you type, and your browser throws
+              it away when you close the tab. It exists so that if you start the enquiry
+              form and do not finish it we can count that as one person rather than two.
               One cookie is set after you sign in to a portal with an invite link we
               sent you; the browser will not let a script read it, and it lasts fourteen
               days. Signing out deletes the session it refers to.
+            </li>
+            <li>
+              <strong>No third-party analytics, anywhere on this site.</strong> Nothing
+              here loads a script, an image or a frame from anybody else, so no other
+              company is told that you read this page. That is a deliberate choice and
+              not an oversight: the pages that matter most to measure are the ones about
+              arranging care for somebody, and we are not prepared to hand a record of
+              who read those to a third party in exchange for a chart.
+            </li>
+            <li>
+              <strong>Eight things we count, in our own records.</strong> That the
+              enquiry form was started, that it was abandoned and roughly where, that it
+              was sent, that our telephone number was on your screen, that it was tapped,
+              that the rate table was read, that the notice at the foot of the page was
+              read, and that the paragraph about changing providers was read. Each one
+              records the page, the time, and the per-visit value above. No address, no
+              browser fingerprint, no referring page, and nothing from the web address
+              after the page name — which means whatever you searched for to get here is
+              not recorded. They are kept for ninety days.
             </li>
             <li>
               <strong>A hashed record that somebody submitted.</strong> So a form cannot

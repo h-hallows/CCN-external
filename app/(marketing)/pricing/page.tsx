@@ -124,7 +124,20 @@ export default async function Pricing() {
             </p>
           </Prose>
         ) : (
-          <>
+          /*
+           * `data-track-view` — T70, on the rate table and not on the page.
+           *
+           * `cost_page_band_viewed` is "somebody looked at the ranges", which is a
+           * narrower and more useful question than "somebody loaded /pricing": the page
+           * also carries the fee terms, the schedule we post and how it gets paid for,
+           * and a visitor who read the fee section and left did not look at a rate band.
+           *
+           * It is inside the `services.length > 0` branch, so when no ranges are posted
+           * nothing is counted — a figure that rose while the table was empty would be
+           * measuring the apology in its place. COST_PAGE_NOTE in core carries the one
+           * thing this number must not be read as.
+           */
+          <div data-track-view="cost_page_band_viewed">
             {/*
               * `Scroller` and not a bare `.scroller` div. At 320px this table is 666px
               * wide, which is right — the page itself must never scroll sideways, so the
@@ -168,7 +181,7 @@ export default async function Pricing() {
               </table>
             </Scroller>
             <p className="label" style={{ marginTop: '1rem' }}>{RATE_TABLE_CAPTION}</p>
-          </>
+          </div>
         )}
       </Section>
 

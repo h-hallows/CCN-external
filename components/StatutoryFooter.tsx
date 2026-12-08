@@ -55,7 +55,22 @@ export function StatutoryFooter() {
   }
 
   return (
-    <footer data-statutory-footer="complete" className="statutory">
+    /*
+     * `data-track-view` — T70, and this is the most defensible anchor for
+     * `disclosure_viewed` on the whole site. The question the event answers is whether
+     * anybody actually reads the disclosure the statute requires us to publish, and this
+     * footer IS that disclosure: § 1812.533(b)(2)'s referral-agency line and the contact
+     * line beside it. Counting it on the enquiry page instead would measure the people
+     * who were already converting.
+     *
+     * Only the complete footer carries it. The placeholder branch above means the page
+     * cannot ship, so measuring who saw it would be measuring a bug.
+     */
+    <footer
+      data-statutory-footer="complete"
+      data-track-view="disclosure_viewed"
+      className="statutory"
+    >
       <p>{REFERRAL_AGENCY_LINE.text}</p>
       <p>{contactLine()}</p>
       {/*

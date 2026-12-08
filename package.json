@@ -10,7 +10,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint:copy": "ccn-lint --claims-max 158 ./app ./components ./content ./lib",
+    "lint:copy": "ccn-lint --claims-max 145 ./app ./components ./content ./lib",
     "pretest": "npm run lint:copy && npm run lint:brand",
     "lint:brand": "node scripts/brand-lint.mjs ./app ./components ./content ./lib",
     "ci": "npm run lint:copy && npm run lint:brand && npm run typecheck && npm run test",
@@ -18,7 +18,7 @@
     "prebuild": "npm run claims"
   },
   "dependencies": {
-    "@h-hallows/core": "github:h-hallows/CCN-core#v0.33.0",
+    "@h-hallows/core": "github:h-hallows/CCN-core#v0.35.0",
     "drizzle-orm": "^0.36.4",
     "next": "^15.1.6",
     "react": "^19.0.0",

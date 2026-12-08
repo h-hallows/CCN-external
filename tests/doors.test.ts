@@ -71,8 +71,22 @@ describe('every public write path has a door on the front of it', () => {
    * `/api/inquiry` several times, and a scan that counts those would pass on a site
    * where nothing calls anything.
    */
-  const callers = filesUnder(join(ROOT, 'app'), /\.tsx$/)
-    .concat(filesUnder(join(ROOT, 'components'), /\.tsx$/))
+  /*
+   * `lib/` AND `.ts`, WHICH THIS SCAN WAS BLIND TO — found by T70.
+   *
+   * It read `.tsx` under `app/` and `components/` only, on the reasonable assumption
+   * that a caller is a component. `lib/track.ts` is not: it is the four functions the
+   * enquiry form and the page observer both call, deliberately kept out of the component
+   * tree so that nothing renders differently because of measurement. So `/api/event` was
+   * deployed, called from every marketing page, and reported by this gate as a door with
+   * nobody knocking on it.
+   *
+   * The assumption was wrong rather than unlucky: a caller is a module that names the
+   * endpoint, and which file extension it has says nothing about that.
+   */
+  const callers = filesUnder(join(ROOT, 'app'), /\.tsx?$/)
+    .concat(filesUnder(join(ROOT, 'components'), /\.tsx?$/))
+    .concat(filesUnder(join(ROOT, 'lib'), /\.tsx?$/))
     .map((p) => read(p).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''));
   const fetched = callers
     .flatMap((src) => [...src.matchAll(/['"`](\/api\/[a-z-]+)['"`]/g)].map((m) => m[1]!));

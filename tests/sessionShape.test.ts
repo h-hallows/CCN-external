@@ -301,7 +301,7 @@ describe('the identity join resolves one subject, and the same one each time', (
 describe('nothing in the portal reaches the database except through portalDb', () => {
   const ALLOWED = new Set([
     'lib/portalDb.ts', 'lib/session.ts', 'lib/availability.ts', 'lib/rateLimit.ts',
-    'lib/rates.ts', 'lib/intake.ts', 'lib/notify.ts',
+    'lib/rates.ts', 'lib/intake.ts', 'lib/notify.ts', 'lib/events.ts',
     'app/login/page.tsx', 'app/invite/[token]/route.ts',
   ]);
 

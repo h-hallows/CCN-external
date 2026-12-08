@@ -296,6 +296,9 @@ describe('the portal reads through its own role, not the owner\'s', () => {
     'lib/availability.ts': 'the health probe, which asks whether a database answers at all',
     'lib/rateLimit.ts': 'infrastructure counter keyed on an address, holding nobody’s record',
     'lib/rates.ts': 'the published fee schedule — public by § 1812.527, no claim to key on',
+    'lib/events.ts': 'the funnel write — one INSERT as ccn_app into a table the role '
+      + 'cannot SELECT, holding a route, a timestamp and a random per-visit value '
+      + 'that is joined to nothing',
     'lib/intake.ts': 'the public intake writes, made by people with no session \u2014 a '
       + 'signed-in partner\u2019s referral goes through asPortalUser in the same file',
     'lib/notify.ts': 'writes operator notifications; reads nothing about anyone',

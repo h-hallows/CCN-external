@@ -16,6 +16,23 @@ export interface RateLimitOptions {
   key: string;
   max: number;
   windowSec: number;
+  /**
+   * What to do when the database cannot answer. 'allow' by default, which is the
+   * decision argued at length in the catch below and asserted in `tests/intake.test.ts`.
+   *
+   * THIS OPTION EXISTS BECAUSE THAT ARGUMENT TOLD IT TO. Its closing paragraph: "What
+   * would change this: a path where an unauthenticated write has a cost beyond an
+   * operator's attention. There is none today, and when one arrives it should get its
+   * own limiter rather than this one's failure direction being reversed underneath the
+   * enquiry form."
+   *
+   * `/api/event` (T70) is that path. What is on each side of the decision is reversed
+   * there: failing open means an unmetered write path to a table with no human reading
+   * it, and failing closed costs a gap in a chart. So it passes 'deny' and the enquiry
+   * form's direction is untouched — which is the whole reason this is an argument
+   * attached to a call site rather than a switch on a module.
+   */
+  onUnavailable?: 'allow' | 'deny';
 }
 
 /**
@@ -34,7 +51,7 @@ function callerHash(request: Request, salt: string): string {
 /** True when the caller has exceeded the limit and the request should be refused. */
 export async function rateLimit(
   request: Request,
-  { key, max, windowSec }: RateLimitOptions,
+  { key, max, windowSec, onUnavailable = 'allow' }: RateLimitOptions,
 ): Promise<boolean> {
   const hash = callerHash(request, key);
 
@@ -94,7 +111,10 @@ export async function rateLimit(
      * Asserted in tests/intake.test.ts, so the direction is a decision with a test
      * rather than a line nobody revisits.
      */
-    console.error('[rateLimit] could not check, allowing through', err);
-    return false;
+    const allowing = onUnavailable === 'allow';
+    console.error(
+      `[rateLimit] could not check, ${allowing ? 'allowing through' : 'refusing'}`, err,
+    );
+    return !allowing;
   }
 }

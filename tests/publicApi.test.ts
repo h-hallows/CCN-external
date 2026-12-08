@@ -192,8 +192,69 @@ describe('a filled honeypot is answered with success and told nothing', () => {
    * The ORDER is the whole property: `readBody` has to be answered before the schema
    * sees it, because the schema's own refusal is what names the field.
    */
-  it('every POST route checks the honeypot before the schema, not after', () => {
-    for (const route of ROUTES.filter((r) => r.post)) {
+  /**
+   * WHICH ROUTES THE HONEYPOT RULE IS ABOUT, derived rather than listed.
+   *
+   * It was "every POST route", and `/api/event` (T70) made that wrong rather than
+   * merely inconvenient. A honeypot catches a bot that filled in a field a person
+   * leaves empty, which presupposes a form with fields. That route has no form: its
+   * body is four keys — an event name from a list of eight, a bare route, a random hex
+   * id, and a field name from a closed list — and there is nothing in it for a bot to
+   * fill in wrongly. A honeypot field there would be decoration that the gate counted
+   * as protection, which is the worse of the two failures available.
+   *
+   * The population is therefore "routes that validate a body against one of the intake
+   * schemas", because that is exactly the set of routes a person types into. Derived
+   * from the import, so a fourth form route is covered the moment it parses with one.
+   */
+  const formBacked = () => ROUTES.filter((r) =>
+    r.post && code(path.join(ROOT, r.file)).includes('@/lib/schemas/intake'));
+
+  it('still finds every form route, so the narrowing cannot empty the rule', () => {
+    expect(formBacked().map((r) => r.endpoint).sort())
+      .toEqual(['/api/apply', '/api/inquiry', '/api/refer']);
+  });
+
+  /**
+   * AND THE EXEMPTION IS PINNED TO WHAT MAKES IT SAFE, not to the route's name.
+   *
+   * A POST route with no honeypot is only acceptable because its body cannot hold
+   * anything a person typed. So the rule for the other set is that one: every POST
+   * route outside `formBacked` must validate through a closed reader, named here. A
+   * fifth route that takes free text and no honeypot fails this — which is the hole
+   * the narrowing above would otherwise have opened.
+   */
+  it('lets a route skip the honeypot only if its body is a closed shape', () => {
+    const CLOSED: Record<string, string> = {
+      '/api/event':
+        'readSiteEvent in core — four keys, three of them from closed lists and the '
+        + 'fourth a rooted path with no query string. Nothing a person typed.',
+      '/api/health': 'no POST at all',
+    };
+    const exempt = ROUTES.filter((r) => r.post && !formBacked().includes(r));
+    for (const route of exempt) {
+      expect(CLOSED, `${route.endpoint} is a POST route with no honeypot and no entry `
+        + 'here. Either it takes something a person typed, in which case it needs the '
+        + 'honeypot, or its body is a closed shape, in which case say which reader '
+        + 'closes it.').toHaveProperty(route.endpoint);
+      expect(code(path.join(ROOT, route.file)), `${route.endpoint} claims a closed body `
+        + 'and does not use a closed reader')
+        .toMatch(/readSiteEvent/);
+    }
+    /*
+     * In both directions. An entry for a route that has grown a honeypot, or gone away,
+     * is a note about a decision nobody is making any more.
+     */
+    const live = new Set(ROUTES.filter((r) => r.post).map((r) => r.endpoint));
+    for (const endpoint of Object.keys(CLOSED)) {
+      if (!live.has(endpoint)) continue;
+      expect(exempt.map((r) => r.endpoint), `${endpoint} is listed as closed and is now `
+        + 'form-backed').toContain(endpoint);
+    }
+  });
+
+  it('every form route checks the honeypot before the schema, not after', () => {
+    for (const route of formBacked()) {
       const src = code(path.join(ROOT, route.file));
       const check = src.indexOf('body.honeypot');
       const parse = src.indexOf('.safeParse(');
@@ -422,11 +483,28 @@ describe('the health route reports configuration by name, never by value', () =>
      * nobody diagnose anything and maps the surface for somebody choosing where to
      * push. `unfilledConfiguration` arrived in the same change, holding the variable
      * names that /pricing and /privacy had been printing to households.
+     *
+     * `migrations` arrived with T70 and is the one key here that can report a 503. It
+     * carries a number and, when a deployment is behind, up to five migration file
+     * names — which are in a public repository and name no person, no household and no
+     * row. It is here because migrations reach production by hand and nothing else
+     * reported whether a release's schema actually exists.
      */
     expect(Object.keys(body).sort()).toEqual([
-      'brand', 'database', 'marketingPagesServeWithoutADatabase', 'ok',
+      'brand', 'database', 'marketingPagesServeWithoutADatabase', 'migrations', 'ok',
       'unfilledConfiguration',
     ]);
+
+    /*
+     * And the names it may print are checked against the same leak list as everything
+     * else, because a migration called `0019_households_and_cases.sql` would put two of
+     * those words into a public body. None does today; this is what stops the next one.
+     */
+    const names = JSON.stringify((body.migrations as { missing?: string[] }).missing ?? []);
+    for (const leak of ['households', 'cases', 'inquiries', 'providers']) {
+      expect(names.toLowerCase(), `a migration name discloses "${leak}"`)
+        .not.toContain(leak);
+    }
   });
 
   it('takes no POST, so it is not a write path with no door on it', () => {

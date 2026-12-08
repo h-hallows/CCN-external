@@ -20,8 +20,11 @@
  * in a public write path. And no price anywhere: the rate is the provider's and stays
  * negotiable with the household (I5).
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { isAbandonField } from '@h-hallows/core/domain';
+import type { AbandonField } from '@h-hallows/core/domain';
+import { track } from '@/lib/track';
 import {
   Confirmation, ErrorSummary, errorsOf, Field, Group, Honeypot, inputStyle, postIntake,
   Submit, twoUp, useIntake,
@@ -52,11 +55,84 @@ export function EnquiryForm({ careType, area }: { careType?: string; area?: stri
    */
   const [chosenCare, setChosenCare] = useState<string | undefined>(careType);
 
+  /*
+   * THE THREE EVENTS THAT ARE THE POINT OF T70 — and the reason the measurement is
+   * first-party rather than a vendor's, because this is the form that asks what kind of
+   * care somebody's parent needs and when they are being discharged.
+   *
+   * `started` is the first real interaction and not the page load, which is the
+   * distinction that makes the figure worth anything: a page view says somebody arrived,
+   * and a focus in a field says somebody began. The gap between them is the headline the
+   * site is or is not getting right, and conflating the two would hide it.
+   *
+   * Refs rather than state throughout, because none of this may cause a render. A form
+   * that re-renders when somebody tabs between fields is a form that fights the person
+   * filling it in, and measurement must be invisible to the thing it measures.
+   */
+  const started = useRef(false);
+  const lastField = useRef<AbandonField | null>(null);
+  const finished = useRef(false);
+
+  function onInteract(event: React.FocusEvent<HTMLFormElement>) {
+    if (!started.current) {
+      started.current = true;
+      track('inquiry_started');
+    }
+    /*
+     * The last field REACHED, which is the figure the work order asks for by name. Taken
+     * from the element's own `name` and checked against core's closed list, so a field
+     * renamed here and not there reports as "we do not know where they stopped" rather
+     * than writing a string this route has never seen.
+     */
+    const name = (event.target as { name?: string }).name;
+    if (isAbandonField(name)) lastField.current = name;
+  }
+
+  /*
+   * ABANDONMENT IS `pagehide`, NOT `beforeunload`.
+   *
+   * `beforeunload` does not fire reliably on mobile Safari — a phone that switches apps
+   * or locks never gets it — and the visitor most likely to abandon this form halfway is
+   * somebody doing it on a phone in a hospital corridor. `pagehide` fires on the mobile
+   * path too, and `track` sends it with `sendBeacon` so the request survives the
+   * document going away.
+   *
+   * `visibilitychange` would catch an app switch that never returns, and is deliberately
+   * not used: somebody who tabs away to look up their mother's address and comes back has
+   * not abandoned anything, and counting them as a loss would make the most useful figure
+   * in the set the least trustworthy.
+   */
+  useEffect(() => {
+    function onHide() {
+      if (!started.current || finished.current) return;
+      finished.current = true;
+      track('inquiry_abandoned', lastField.current ?? undefined);
+    }
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+    };
+  }, []);
+
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setResult({ state: 'sending' });
     const form = new FormData(event.currentTarget);
-    setResult(await postIntake('/api/inquiry', form));
+    const outcome = await postIntake('/api/inquiry', form);
+    /*
+     * Counted on the enquiry ARRIVING, not on the press. A press that came back 400
+     * because the telephone number was malformed is somebody still trying, and counting
+     * it as a submission would hide a validation problem behind a healthy conversion
+     * rate — the exact failure that makes funnels untrustworthy.
+     *
+     * `finished` is set either way, so a failed press followed by the visitor giving up
+     * is not also counted as an abandonment of a form they did submit.
+     */
+    if (outcome.state === 'sent') {
+      finished.current = true;
+      track('inquiry_submitted');
+    }
+    setResult(outcome);
   }
 
   if (result.state === 'sent') {
@@ -101,6 +177,13 @@ export function EnquiryForm({ careType, area }: { careType?: string; area?: stri
       method="post"
       action="/api/inquiry"
       onSubmit={onSubmit}
+      /*
+       * `onFocus` on the form rather than a handler per field: focus does not bubble,
+       * but React's synthetic `onFocus` is delegated from `focusin`, which does — so one
+       * attribute covers all eleven fields and a field added later is measured without
+       * anybody remembering to wire it.
+       */
+      onFocus={onInteract}
       style={{ maxWidth: 'var(--measure)' }}
     >
       {/*

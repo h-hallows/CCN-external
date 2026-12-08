@@ -83,6 +83,15 @@ const QUESTIONS = [
      */
     a: `${claimText('service.rereferral-14d')} You can end the arrangement with a `
       + 'provider at any time — that is yours to decide, not ours.',
+    /*
+     * MEASURED — T70, and this is the one answer on the page worth measuring. The
+     * fourteen-day re-referral is the single strongest thing this registry offers a
+     * household and it is buried eighth in an FAQ; whether anybody reaches it decides
+     * whether it belongs further up the page. The event is bound to the same claim id
+     * the sentence is rendered from, so a claim that goes dark takes its measurement
+     * with it rather than leaving a figure counting an absent paragraph.
+     */
+    view: 'rereferral_copy_viewed' as const,
   },
   {
     q: 'Do you check credentials?',
@@ -147,8 +156,8 @@ export default function HowItWorks() {
         <Section title="Questions we are asked" as="h2">
           <Prose>
             <dl>
-              {QUESTIONS.map(({ q, a }) => (
-                <div key={q} style={{ marginBottom: '1.75rem' }}>
+              {QUESTIONS.map(({ q, a, view }) => (
+                <div key={q} data-track-view={view} style={{ marginBottom: '1.75rem' }}>
                   <dt style={{ fontFamily: 'var(--display)', fontSize: 'var(--step-1)', marginBottom: '.35rem' }}>
                     {q}
                   </dt>

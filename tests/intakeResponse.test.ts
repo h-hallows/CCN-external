@@ -342,6 +342,26 @@ describe('the routes answer through this module and no other way', () => {
     'app/api/inquiry/route.ts',
     'app/api/apply/route.ts',
     'app/api/refer/route.ts',
+    /*
+     * THE FOURTH, AND IT IS NOT AN INTAKE ROUTE — which is why it is in this list
+     * rather than exempted from it.
+     *
+     * `/api/event` (T70) takes no field anybody typed and returns 204 whatever happens.
+     * The obvious reading is that a gate about intake responses does not apply, and that
+     * reading is wrong twice over: it is a POST route on the public internet that
+     * touches the database, which is the entire population this rule exists for, and
+     * the `catch` around its body read is one line away from
+     * `Response.json({ error: err.message })` with a constraint name in it.
+     *
+     * So it answers through `noContent()` in the shared module, and the "builds a
+     * response of its own" check below holds for it with no exception at all — which
+     * took one reversal to get right. The route's `GET` refuses a method, which is not
+     * an intake answer, and the first attempt was to let the check skip past it. That
+     * is a carve-out in a rule whose value is that it has none, so the refusal moved
+     * into the module as `methodNotAllowed()` instead. A one-caller helper in a shared
+     * module is a small cost; a gate with a region it does not look at is not.
+     */
+    'app/api/event/route.ts',
   ];
 
   function code(path: string): string {

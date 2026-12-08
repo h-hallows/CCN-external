@@ -165,6 +165,45 @@ export function many(value: unknown): unknown {
   return Array.isArray(value) ? value : [value];
 }
 
+/**
+ * Accepted, and nothing said about it — work order 04 T70.
+ *
+ * THE ONE PUBLIC RESPONSE THAT TELLS THE CALLER NOTHING, and it is here rather than in
+ * the route because this module is the whole public vocabulary: `tests/intakeResponse
+ * .test.ts` fails a route under `app/api` that builds a response of its own, and the
+ * right answer to that gate was to give the module the shape rather than to exempt the
+ * route from the rule.
+ *
+ * Every other helper here says what happened, because a form that fails silently is a
+ * family that thinks it asked for help. `/api/event` is the opposite case: there is no
+ * person waiting on the answer, a visitor cannot act on it, the client sends it with
+ * `sendBeacon` which discards the response by design — and an error body would tell
+ * whoever is probing the endpoint exactly what the table accepts.
+ *
+ * A 204 carries no body. `Response.json(null, { status: 204 })` is malformed and one
+ * framework helper or another will happily produce it.
+ */
+export function noContent(): Response {
+  return new Response(null, { status: 204 });
+}
+
+/**
+ * The method is the complaint, not the path.
+ *
+ * Only `/api/event` refuses a method today, and a one-caller helper in a shared module
+ * is ordinarily how that module stops being a vocabulary and becomes a drawer. It is
+ * here anyway, because the alternative was letting `tests/intakeResponse.test.ts` skip
+ * the part of a route file where a `GET` lives — and a gate with a region it does not
+ * look at is worth less than a module with a helper it barely uses.
+ *
+ * A GET on that route would be a way to write a funnel event from an `<img src>` on
+ * somebody else's page, which is how a third party would get to write into the one
+ * table that exists so that no third party is involved.
+ */
+export function methodNotAllowed(allow: string): Response {
+  return Response.json({ ok: false }, { status: 405, headers: { allow } });
+}
+
 /** A short, quotable reference. Enough for the operator to find it, not an id to guess. */
 export function accepted(message: string, id: string): Response {
   return Response.json(
