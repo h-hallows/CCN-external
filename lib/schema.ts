@@ -30,11 +30,13 @@
  * removing the phone to tidy up, breaks either the listing or the statute, and
  * `tests/schema.test.ts` fails on both.
  */
+import type { OpeningHoursSpecification } from '@h-hallows/core/domain';
 import { AREA_OPTIONS } from '@/lib/vocabulary';
 import {
   contactResolved, indexable, LEGAL_NAME, PENDING_PHONE, PHONE, STREET,
 } from '@/lib/brand';
 import { siteUrl } from '@/lib/site';
+import { openingHours } from '@/lib/hours';
 
 /** The two types, in the order a reader of the markup would expect them. */
 export const SCHEMA_TYPES = ['Organization', 'LocalBusiness'] as const;
@@ -87,6 +89,12 @@ export interface BusinessSchema {
   address: PostalAddress;
   areaServed: string[];
   telephone?: string;
+  /*
+   * Present only when hours are configured — T64. An `openingHoursSpecification` of an
+   * empty array tells a crawler the business is never open, which is worse than saying
+   * nothing: a listing with no hours is incomplete, and one that declares none is shut.
+   */
+  openingHoursSpecification?: OpeningHoursSpecification[];
 }
 
 /**
@@ -140,5 +148,9 @@ export function businessSchema(): BusinessSchema | null {
     areaServed: AREA_OPTIONS.map((a) => a.label),
   };
   if (telephone) schema.telephone = telephone;
+
+  const hours = openingHours();
+  if (hours.length > 0) schema.openingHoursSpecification = hours;
+
   return schema;
 }

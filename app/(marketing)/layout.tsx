@@ -6,6 +6,7 @@ import {
   brandBlockers, contactLine, contactResolved, DISPLAY_NAME, indexable,
 } from '@/lib/brand';
 import { telHref } from '@/lib/site';
+import { hoursLine } from '@/lib/hours';
 import { NotPublished } from '@/components/NotPublished';
 import type { Metadata } from 'next';
 
@@ -58,6 +59,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
   }
 
   const tel = telHref();
+  const hours = hoursLine();
 
   return (
     <>
@@ -120,6 +122,21 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
                 * text content and not only in an href, which is the distinction that
                 * matters and the one a snapshot would miss.
                 */}
+              {/*
+                * THE HOURS BESIDE THE NUMBER — T64, and the adjacency is the point. A
+                * visitor deciding whether to telephone at nine at night needs the hours
+                * where the number is, not in a footer. Absent while nobody has
+                * configured a week, because a default week would be this software
+                * deciding when the business is open.
+                */}
+              {hours ? (
+                <span
+                  data-hours="true"
+                  style={{ fontSize: 'var(--step--1)', color: 'var(--ink-3)' }}
+                >
+                  {hours}
+                </span>
+              ) : null}
               {contactResolved() ? (
                 tel ? (
                   <a href={tel} className="nums head-phone" data-phone="true">
