@@ -184,10 +184,11 @@ describe('the sitemap lists what the site has', () => {
    */
   const WITHHELD_FROM_SITEMAP: Record<string, string> = {
     '/about': 'The founder page — work order 04 T63. It refuses to render in production '
-      + 'until every fact on it has been supplied by her, so today the route 404s there. '
+      + 'until every fact on it has been supplied by the operator, so today the route '
+      + '404s there. '
       + 'A sitemap entry for a page that answers 404 is worse than no entry: it tells a '
       + 'crawler the site is broken rather than that the page is not ready. It goes in '
-      + 'the list on the day she fills it in.',
+      + 'the list on the day they fill it in.',
   };
 
   it('names every fixed marketing route, or says why not', () => {

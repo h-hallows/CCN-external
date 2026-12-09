@@ -3,7 +3,7 @@
  *
  * WHY THE PAGE IS WORTH BUILDING EMPTY. Part IV.4 of the review: the operator appears on
  * the live site in exactly two places — a customer's testimonial and a blog byline. A
- * third party praises her before the business introduces her, while the site publishes a
+ * third party praises them before the business introduces them, while the site publishes a
  * film producer's name and a Kaiser neurosurgeon's name and withholds its own owner's.
  *
  * Competitors substitute institutional proxies: twenty-five years in business, five
@@ -27,12 +27,62 @@ const page = readFileSync(join(ROOT, 'app/(marketing)/about/page.tsx'), 'utf8');
 const code = page.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 const ORIGINAL = { ...process.env };
 
+/**
+ * The two files that are about one real person and nobody else. Everything in either one
+ * — the rendered copy, the labels, the comments — refers to the operator, so a gendered
+ * pronoun anywhere in them is a pronoun asserted about her or him without being told.
+ *
+ * SCOPED TO THESE TWO FILES ON PURPOSE, and the scope is what makes the rule true. The
+ * rest of the repository is full of `she` and `her` that must stay: the households and
+ * nurses in the seed are specific fictional people; `content/statutory/*` quotes
+ * § 1812.5095 and the § 1812.527 written statement verbatim, where "he or she" is the
+ * legislature's wording and not ours to modernise; and `src/domain/testimonials.ts`
+ * matches pronouns as a pattern. A repository-wide sweep would have to carve all of that
+ * out, and a rule with that many exceptions is one somebody turns off. These two files
+ * have no exception at all.
+ */
+const ABOUT_ONE_PERSON = [
+  'app/(marketing)/about/page.tsx',
+  'content/operator.ts',
+];
+const GENDERED = /\b(she|her|hers|herself|he|him|his|himself)\b/i;
+
+
 afterEach(() => {
   for (const key of Object.keys(process.env)) {
     if (!(key in ORIGINAL)) delete process.env[key];
   }
   Object.assign(process.env, ORIGINAL);
   vi.resetModules();
+});
+
+describe('the page names no pronoun it was not given', () => {
+  /*
+   * This existed as `she` throughout, down to the metadata description a search engine
+   * shows — "what she did before this" — on the one page whose entire subject is a
+   * person the site has not yet been told anything about. The five facts above are
+   * withheld precisely because guessing at them would be indistinguishable from knowing
+   * them, and a pronoun is the same kind of guess made in the same place.
+   */
+  for (const file of ABOUT_ONE_PERSON) {
+    it(`uses no gendered pronoun in ${file}`, () => {
+      const text = readFileSync(join(ROOT, file), 'utf8');
+      const offending = text.split('\n')
+        .map((line, i) => [i + 1, line] as const)
+        .filter(([, line]) => GENDERED.test(line));
+      expect(offending.map(([n, line]) => `${file}:${n} ${line.trim()}`)).toEqual([]);
+    });
+  }
+
+  it('is reading files that exist and have something in them', () => {
+    // Non-vacuity: a typo in a path above would make the sweep pass on empty strings.
+    for (const file of ABOUT_ONE_PERSON) {
+      expect(readFileSync(join(ROOT, file), 'utf8').length).toBeGreaterThan(500);
+    }
+    // And that the pattern itself still matches what it is for.
+    expect(GENDERED.test('what she did before this')).toBe(true);
+    expect(GENDERED.test('what they did before this')).toBe(false);
+  });
 });
 
 async function operator() {
@@ -44,7 +94,7 @@ const FILLED = {
   NEXT_PUBLIC_OPERATOR_NAME: 'A. Person',
   NEXT_PUBLIC_OPERATOR_BACKGROUND: 'Twelve years in discharge planning at two hospitals.',
   NEXT_PUBLIC_OPERATOR_LICENCE: 'RN, California, licence number on request.',
-  NEXT_PUBLIC_OPERATOR_WHY: 'Because her own mother was discharged on a Friday.',
+  NEXT_PUBLIC_OPERATOR_WHY: 'Because their own mother was discharged on a Friday.',
   NEXT_PUBLIC_OPERATOR_PHOTO: '/operator.jpg',
 };
 
@@ -90,10 +140,10 @@ describe('the page', () => {
     );
   });
 
-  it('still renders in development, so she can see what she is filling in', () => {
+  it('still renders in development, so they can see what they are filling in', () => {
     // The gate is NODE_ENV rather than the brand gate, because this page waits on a
-    // person answering five questions about herself rather than on counsel clearing a
-    // name — and it should be visible to her while she does.
+    // person answering five questions about themself rather than on counsel clearing a
+    // name — and it should be visible to them while they answer.
     expect(code).not.toMatch(/brandBlockers/);
     expect(code).toMatch(/NODE_ENV === 'production'/);
   });
@@ -106,7 +156,7 @@ describe('the page', () => {
      * reading the copy.
      */
     expect(page.replace(/\s+/g, ' '), 'the pending block does not say who can answer it')
-      .toMatch(/Only she can answer this/);
+      .toMatch(/Only they can answer this/);
   });
 
   it('invents nothing, asserted against the page text itself', () => {
@@ -117,9 +167,10 @@ describe('the page', () => {
      */
     for (const invented of [
       'years of experience', 'years in business', 'dedicated to', 'passion for',
-      'began her career', 'graduated', 'founded in', 'over a decade',
+      'began her career', 'began his career', 'began their career', 'graduated',
+      'founded in', 'over a decade',
     ]) {
-      expect(code.toLowerCase(), `the page asserts "${invented}" about her`)
+      expect(code.toLowerCase(), `the page asserts "${invented}" about them`)
         .not.toContain(invented);
     }
   });

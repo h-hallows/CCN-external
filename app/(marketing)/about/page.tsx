@@ -30,7 +30,7 @@ import {
 export const metadata: Metadata = publicMetadata({
   title: 'Who runs this',
   description:
-    'The person whose name is on each referral, and what she did before this.',
+    'The person whose name is on each referral, and what they did before this.',
 }, '/about');
 
 /** A fact nobody has supplied, marked on the page in development. */
@@ -43,7 +43,7 @@ function Pending({ of }: { of: OperatorFact }) {
         fontSize: 'var(--step--1)', color: 'var(--ink-2)',
       }}
     >
-      <strong>{of.label} — not supplied.</strong> Needs {of.needs}. Only she can answer
+      <strong>{of.label} — not supplied.</strong> Needs {of.needs}. Only they can answer
       this, and nothing here will guess at it: a plausible sentence on this page would be
       indistinguishable from a true one to every reader.
     </p>
@@ -58,7 +58,7 @@ export default function About() {
    * THE GATE. `NODE_ENV` rather than the brand gate: this page is withheld for a
    * different reason from the rest of the marketing layer. The others wait on a trading
    * name counsel has to clear; this one waits on a person answering five questions about
-   * herself, and it should be visible to her while she does.
+   * themself, and it should be visible to them while they answer.
    */
   if (!operatorPageIsReady() && process.env.NODE_ENV === 'production') notFound();
 
@@ -94,7 +94,7 @@ export default function About() {
         </Prose>
       </Section>
 
-      <Section title="Why she started it" as="h2">
+      <Section title="Why they started it" as="h2">
         <Prose>
           {fact('why').value
             ? <p>{fact('why').value}</p>
@@ -111,10 +111,12 @@ export default function About() {
             * record, so it goes dark the month the inspections stop rather than the
             * month somebody notices.
             *
-            * The companion claim — that she personally screens everyone referred — is
-            * registered as withheld, because `credentials.verified_by` is free text and
-            * the name that would have to appear in it is one of the five facts above.
-            * When she fills this page in, that claim becomes bindable.
+            * A companion claim — that the operator personally screens everyone
+            * referred — is NOT in the register, and this comment used to say it was
+            * registered as withheld. It never was. The reason it is not registrable
+            * today still holds: `credentials.inspected_by` is free text, and the name
+            * that would have to appear in it is one of the five facts above. When those
+            * are filled, the claim becomes bindable and can be registered then.
             */}
           <p>
             <Claim id="screening.board-verified" />

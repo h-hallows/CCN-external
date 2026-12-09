@@ -1,8 +1,8 @@
 /**
  * The operator's own page — work order 04 T63, and the hard constraint comes first.
  *
- * EVERY FACT HERE COMES FROM HER. Not from a search, not from a pen name, not from an
- * inference about somebody with a similar name in the same city. The work order flags
+ * EVERY FACT HERE COMES FROM THE OPERATOR THEMSELF. Not from a search, not from a pen
+ * name, not from an inference about somebody with a similar name in the same city. The work order flags
  * this against something that already happened in this project: an earlier session
  * seeded prototype data with a FABRICATED operator name reverse-engineered from a pen
  * name, and it sat in a document that was about to be built from.
@@ -14,7 +14,7 @@
  *
  * WHY THE PAGE IS WORTH BUILDING EMPTY. Part IV.4 of the review: the operator appears on
  * the live site in exactly two places — a customer's testimonial and a blog byline. A
- * third party praises her before the business introduces her, while the site publishes a
+ * third party praises them before the business introduces them, while the site publishes a
  * film producer's name and a Kaiser neurosurgeon's name and withholds its own owner's.
  *
  * Competitors substitute institutional proxies — twenty-five years in business, five
@@ -45,30 +45,30 @@ export function operatorFacts(): OperatorFact[] {
   return [
     {
       id: 'name',
-      label: 'Her name',
-      needs: 'the name she wants on the page, which is not necessarily the name on the '
+      label: 'Their name',
+      needs: 'the name they want on the page, which is not necessarily the name on the '
         + 'filing',
       value: filled(process.env.NEXT_PUBLIC_OPERATOR_NAME),
     },
     {
       id: 'background',
-      label: 'Her background',
-      needs: 'what she did before this, in her own words — the specifics are the point, '
-        + 'and a summary of a summary is what every competitor page already has',
+      label: 'Their background',
+      needs: 'what they did before this, in their own words — the specifics are the '
+        + 'point, and a summary of a summary is what every competitor page already has',
       value: filled(process.env.NEXT_PUBLIC_OPERATOR_BACKGROUND),
     },
     {
       id: 'licence',
-      label: 'Her licence history, if any',
-      needs: 'a licence or certification she holds, with the issuing body, ONLY if it is '
-        + 'verifiable — and nothing at all if it is not. A licence claim that cannot be '
-        + 'checked is worse than no claim, and § 1812.5095(j) bars advertising the '
+      label: 'Their licence history, if any',
+      needs: 'a licence or certification they hold, with the issuing body, ONLY if it '
+        + 'is verifiable — and nothing at all if it is not. A licence claim that cannot '
+        + 'be checked is worse than no claim, and § 1812.5095(j) bars advertising the '
         + 'registry’s own licensure in any case',
       value: filled(process.env.NEXT_PUBLIC_OPERATOR_LICENCE),
     },
     {
       id: 'why',
-      label: 'Why she started this',
+      label: 'Why they started this',
       needs: 'the actual reason, which on a page like this is the only sentence anybody '
         + 'remembers',
       value: filled(process.env.NEXT_PUBLIC_OPERATOR_WHY),
@@ -76,7 +76,7 @@ export function operatorFacts(): OperatorFact[] {
     {
       id: 'photo',
       label: 'A photograph',
-      needs: 'a real photograph of her, hosted here rather than hot-linked — a stock '
+      needs: 'a real photograph of them, hosted here rather than hot-linked — a stock '
         + 'portrait on this page undoes the whole point of it',
       value: filled(process.env.NEXT_PUBLIC_OPERATOR_PHOTO),
     },
