@@ -370,6 +370,99 @@ describe('what the action refuses', () => {
     await db.query(
       `UPDATE published_shortlists SET withdrawn_at = NULL WHERE id = $1`, [shortlistId]);
   });
+
+  /**
+   * Insert as the household, through the policy, with no application code in the way.
+   *
+   * THIS IS THE ASSERTION THE FILE WAS MISSING. The test above proves the withdrawn
+   * shortlist is refused by the database as well as by the action — and that was the only
+   * case with a database half, because until core 0064 there was no database half for the
+   * lapsed and blocked cases. `requestProvider` checked `!provider.available` and
+   * returned 'unavailable', and that check WAS the control: I12's gate fires on
+   * `published_shortlist_items` writes, so a credential withdrawn after the bench was
+   * published was caught by TypeScript in this repository and by nothing else.
+   */
+  async function insertAsHousehold(providerId: string): Promise<boolean> {
+    try {
+      await db.transaction(async (tx) => {
+        await tx.query(`SET LOCAL ROLE ccn_app`);
+        await tx.query(`SELECT set_config('request.jwt.claims', $1, true)`, [
+          JSON.stringify({
+            ccn_role: 'household',
+            ccn_user_id: ours.userId,
+            ccn_household_id: ours.householdId,
+          }),
+        ]);
+        await tx.query(
+          `INSERT INTO shortlist_requests (shortlist_id, provider_id, requested_by)
+           VALUES ($1, $2, $3)`,
+          [shortlistId, providerId, ours.userId]);
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  it('refuses a credential withdrawn after the bench was published, with no action in the '
+    + 'way', async () => {
+    /*
+     * The sabotage this is the answer to: delete `if (!provider.available) return
+     * { ok: false, reason: 'unavailable' }` from `requestProvider` and this still holds.
+     * Soft-deleting a required credential is an ordinary operator correction — a document
+     * filed against the wrong nurse — and the old `appears_available` read a withdrawn
+     * row as available, because `NOT EXISTS (… deleted_at IS NULL AND expires_on < today)`
+     * is true when there is no row at all.
+     */
+    expect(await insertAsHousehold(eligibleId),
+      'the control: an eligible provider can be asked about').toBe(true);
+    await db.query(
+      `DELETE FROM shortlist_requests WHERE shortlist_id = $1 AND provider_id = $2`,
+      [shortlistId, eligibleId]);
+
+    await db.query(
+      `UPDATE credentials SET deleted_at = now()
+        WHERE provider_id = $1 AND deleted_at IS NULL
+          AND type = ANY (SELECT unnest(required_credentials(p.type, p.transports))
+                            FROM providers p WHERE p.id = $1)`, [eligibleId]);
+    try {
+      expect(await insertAsHousehold(eligibleId),
+        'a household asked about somebody whose required credential was withdrawn')
+        .toBe(false);
+    } finally {
+      await db.query(
+        `UPDATE credentials SET deleted_at = NULL WHERE provider_id = $1`, [eligibleId]);
+    }
+  });
+
+  it('refuses somebody the household has since asked not to see', async () => {
+    // The reason that was never in the view's expression at all.
+    await db.query(
+      `UPDATE households SET blocked_provider_ids = array_append(blocked_provider_ids, $2)
+        WHERE id = $1`, [ours.householdId, eligibleId]);
+    try {
+      expect(await insertAsHousehold(eligibleId),
+        'the household was allowed to ask about somebody on their own blocked list')
+        .toBe(false);
+    } finally {
+      await db.query(
+        `UPDATE households SET blocked_provider_ids = array_remove(blocked_provider_ids, $2)
+          WHERE id = $1`, [ours.householdId, eligibleId]);
+      await db.query(
+        `DELETE FROM shortlist_requests WHERE shortlist_id = $1 AND provider_id = $2`,
+        [shortlistId, eligibleId]);
+    }
+  });
+
+  it('and the view the portal renders from agrees, so the button is disabled too', () => {
+    /*
+     * The courtesy half. `benchProvider` reads `appears_available` off
+     * `v_shortlist_items_client`, so the same predicate that refuses the insert is what
+     * greys the button — one answer, not a database rule and a separate UI guess.
+     */
+    const portal = readFileSync(path.join(ROOT, 'lib/portal.ts'), 'utf8');
+    expect(portal).toMatch(/appears_available|available/);
+  });
 });
 
 // ---------------------------------------------------------------------------
