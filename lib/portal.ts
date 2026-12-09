@@ -149,8 +149,16 @@ export async function eligibleProviderIds(
   const wanted = [...new Set(providerIds)].filter(Boolean);
   if (wanted.length === 0) return new Set();
 
-  const rows = await providersForEligibility(wanted);
-  const creds = await credentialsForEligibility(wanted);
+  /*
+   * Two independent elevated reads over the SAME id list, as top-level siblings rather
+   * than nested — so they go together, for the reason `app/(provider)/pro/page.tsx`
+   * sets out. The nesting hazard this file documents above `currentBenches` is a
+   * different thing and still stands.
+   */
+  const [rows, creds] = await Promise.all([
+    providersForEligibility(wanted),
+    credentialsForEligibility(wanted),
+  ]);
 
   const out = new Set<string>();
   for (const p of rows) {

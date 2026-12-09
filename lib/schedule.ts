@@ -120,7 +120,43 @@ export async function caseSchedules(
 
 
 
-    const gaps = await tx.query<{
+    /*
+     * EVERY CASE ID THIS HOUSEHOLD HAS, including ended ones, read separately from the
+     * live list above. Not for authorisation — for the index.
+     *
+     * `coverage_gaps_case_date` is `(case_id, on_date, block)`, `case_id` leading, and
+     * the gap query below supplied no `case_id`. So the index could not be used at all:
+     * the row restriction came entirely from the policy, whose predicate is
+     * `household_owns_case(coverage_gaps.case_id)` — a SECURITY DEFINER function, out of
+     * which a column equality cannot be pushed. Postgres therefore scanned every row in
+     * the thirty-day window FOR EVERY HOUSEHOLD ON THE PLATFORM and called that function
+     * once per row, each call an EXISTS on `cases`. One family's schedule page cost
+     * whatever the whole platform's gap volume happened to be.
+     *
+     * `lib/documents.ts` already states this pattern and the reason: "The WHERE narrows;
+     * it does not authorise... having them here lets the planner use the index instead
+     * of evaluating `household_owns_case()` once per row."
+     *
+     * READ UNFILTERED, DELIBERATELY. The obvious thing is to reuse `cases` above, which
+     * is already in hand — but that list is `status <> 'ended'`, so gaps on an ended case
+     * would stop appearing, and the policy lets them through today. That is a behaviour
+     * change dressed as an optimisation. One extra statement keeps the answer identical
+     * and still gets the index.
+     *
+     * It cannot widen anything: this runs under the household's own claim, so what comes
+     * back is already a subset of what the policy permits, and the policy stays in the
+     * migration where an edit to this file cannot reach it.
+     */
+    const ownCases = await tx.query<{ id: string }>(
+      `SELECT id FROM cases WHERE deleted_at IS NULL`,
+    );
+    const gapCaseIds = ownCases.map((c) => c.id);
+
+    type GapRow = {
+      case_id: string; on_date: string; block: string; note: string | null;
+      resolved_provider_id: string | null; covered_by: string | null;
+    };
+    const gaps: GapRow[] = gapCaseIds.length === 0 ? [] : await tx.query<{
       case_id: string; on_date: string; block: string; note: string | null;
       resolved_provider_id: string | null; covered_by: string | null;
     }>(
@@ -130,14 +166,16 @@ export async function caseSchedules(
               g.resolved_provider_id, p.full_name AS covered_by
          FROM coverage_gaps g
          LEFT JOIN providers p ON p.id = g.resolved_provider_id
+        -- The narrowing clause, leading, so coverage_gaps_case_date serves this.
+        WHERE g.case_id = ANY($2::uuid[])
         -- California's date. No connection sets TimeZone, so current_date is the
         -- server's — UTC on a managed Postgres. From late afternoon Pacific that is
         -- already tomorrow, and this window would silently drop TONIGHT's gaps,
         -- including the overnight block, which is the one that matters at that hour.
-        WHERE g.on_date >= (now() AT TIME ZONE 'America/Los_Angeles')::date
+          AND g.on_date >= (now() AT TIME ZONE 'America/Los_Angeles')::date
           AND g.on_date < (now() AT TIME ZONE 'America/Los_Angeles')::date + $1::int
         ORDER BY g.on_date, g.block`,
-      [GAP_WINDOW_DAYS],
+      [GAP_WINDOW_DAYS, gapCaseIds],
     );
 
     return { cases, names: [...names], gaps, wanted };

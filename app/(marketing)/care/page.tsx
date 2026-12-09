@@ -6,7 +6,9 @@ import {
   areaSlug, asArea, asCareType, careDestination, crossedPath, type Area, type CareType,
 } from '@/lib/crossed';
 import { publicMetadata } from '@/lib/brand';
-import { fieldStyle } from '@/components/SaveForm';
+// From `lib/`, not from `components/SaveForm`: that module is 'use client', and this
+// page has no client component. Importing a style object from it shipped the chunk.
+import { fieldStyle } from '@/lib/fieldStyle';
 import { Prose, Section, Stack } from '@/components/layout';
 import { AREA_OPTIONS, CARE_OPTIONS, PUBLIC_CARE_LABEL } from '@/lib/vocabulary';
 

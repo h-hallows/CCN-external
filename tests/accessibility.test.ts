@@ -804,10 +804,21 @@ describe('every colour this site sets text in is legible on what it sits on', ()
   });
 
   it('a control takes its border from that token and not from the hairline one', () => {
-    const save = code(join(ROOT, 'components/SaveForm.tsx'));
-    expect(save, 'fieldStyle is back on the hairline').toMatch(
+    /*
+     * `lib/fieldStyle.ts`, not `components/SaveForm.tsx`. The object moved out of that
+     * module because it is `'use client'`, and importing a style object from a client
+     * module pulls the client boundary onto the importing page — `/care` was shipping
+     * SaveForm's chunk to borrow six CSS declarations. SaveForm re-exports it, so this
+     * reads the declaration rather than the re-export.
+     */
+    const field = code(join(ROOT, 'lib/fieldStyle.ts'));
+    expect(field, 'fieldStyle is back on the hairline').toMatch(
       /fieldStyle[\s\S]*?border:\s*'1px solid var\(--control-border\)'/,
     );
+    // And it is still reachable from where the forms import it, so the four /pro screens
+    // did not quietly lose their styling.
+    expect(code(join(ROOT, 'components/SaveForm.tsx')), 'SaveForm no longer exports it')
+      .toMatch(/export \{ fieldStyle \}/);
     expect(css).toMatch(/\.btn\s*\{[^}]*border:\s*1px solid var\(--control-border\)/);
   });
 

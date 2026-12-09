@@ -31,11 +31,30 @@ export default async function ProHome() {
   if (!session) redirect('/login');
   const me = await providerSelf(session);
   if (!me) redirect('/login');
-  // Sequential on purpose. These are two top-level transactions, and the embedded
-  // single-connection driver used in development and tests cannot overlap them.
-  // `me` is passed through so the provider row is read once rather than twice.
-  const standing = await credentialStanding(session, undefined, me);
-  const opportunities = await currentOpportunities(session);
+  /*
+   * TOGETHER, AND THE COMMENT THAT SAID OTHERWISE WAS WRONG.
+   *
+   * It read: "Sequential on purpose. These are two top-level transactions, and the
+   * embedded single-connection driver used in development and tests cannot overlap
+   * them." The hazard it describes is real and it is a different one — an elevated read
+   * NESTED inside an already-open transaction deadlocks that driver, which `lib/portal.ts`
+   * and `lib/schedule.ts` both record and which is why those two keep their ordering.
+   *
+   * These are top-level siblings, not nested. `CCN-Registry: tests/consoleHandle.test.ts`
+   * fans four concurrent role-dropping transactions out on both drivers and asserts each
+   * still runs as its own role and returns its own rows, with the mechanism named:
+   * "Postgres gives each transaction its own pooled connection, PGlite serializes them
+   * inside the instance." Serialised inside the instance is a queue, not a deadlock.
+   *
+   * Neither is a guard for the other — both already return null or an empty list and the
+   * page renders either way — and both are reads. `me` is still passed through so the
+   * provider row is read once rather than twice; that was a separate and correct
+   * optimisation.
+   */
+  const [standing, opportunities] = await Promise.all([
+    credentialStanding(session, undefined, me),
+    currentOpportunities(session),
+  ]);
 
   const blocking = standing?.blocking ?? [];
   const labels = standing?.credentials

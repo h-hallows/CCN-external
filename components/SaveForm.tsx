@@ -96,11 +96,14 @@ export function SaveForm({
  * a hairline is right and no minimum applies; app/globals.css keeps the two tokens
  * apart and tests/accessibility.test.ts measures both.
  */
-export const fieldStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '.65rem .8rem',
-  border: '1px solid var(--control-border)',
-  background: 'var(--surface)',
-  color: 'var(--ink)',
-  lineHeight: 1.6,
-};
+/*
+ * MOVED TO `lib/fieldStyle.ts` and re-exported here. This module is `'use client'`, so
+ * importing anything from it — a style object included — pulls the client boundary onto
+ * the importing page. `/care` has no client component and was shipping this chunk to
+ * borrow six CSS declarations.
+ *
+ * Re-exported rather than relocated-and-updated everywhere, because the four `/pro`
+ * screens that import it are already client-adjacent and the indirection costs them
+ * nothing.
+ */
+export { fieldStyle } from '@/lib/fieldStyle';
