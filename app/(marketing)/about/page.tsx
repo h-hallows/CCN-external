@@ -72,10 +72,24 @@ export default function About() {
           {name.value ? null : <Pending of={name} />}
           {photo.value ? (
             // eslint-disable-next-line @next/next/no-img-element
+            /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={photo.value}
               alt={name.value ? `${name.value}, who runs the registry` : 'The operator'}
-              style={{ maxWidth: '18rem', borderRadius: 'var(--radius)' }}
+              /*
+               * Dimensions given so the page does not jump when the photograph loads.
+               * They are an aspect ratio rather than a measurement — the CSS below caps
+               * the rendered width at 18rem and `height: auto` keeps the proportion —
+               * so what they reserve is the right shape of space, which is all layout
+               * shift needs.
+               *
+               * Not `next/image`: that would want a `remotePatterns` entry for whichever
+               * host ends up serving the photograph, and nobody has supplied one yet.
+               * Two attributes now, and the question again when there is a URL.
+               */
+              width={288}
+              height={288}
+              style={{ maxWidth: '18rem', height: 'auto', borderRadius: 'var(--radius)' }}
             />
           ) : <Pending of={photo} />}
         </Prose>

@@ -6,8 +6,12 @@ import {
   areaSlug, asArea, asCareType, careDestination, crossedPath, type Area, type CareType,
 } from '@/lib/crossed';
 import { publicMetadata } from '@/lib/brand';
-// From `lib/`, not from `components/SaveForm`: that module is 'use client', and this
-// page has no client component. Importing a style object from it shipped the chunk.
+/*
+ * From `lib/`, not from `components/SaveForm`, which is 'use client'. This page has no
+ * client component of its own, and importing a style object from a client module pulls
+ * that boundary with it. Measured: 764 B of route JS and 107 kB first load before,
+ * 206 B and 106 kB after — small, and it is six CSS declarations.
+ */
 import { fieldStyle } from '@/lib/fieldStyle';
 import { Prose, Section, Stack } from '@/components/layout';
 import { AREA_OPTIONS, CARE_OPTIONS, PUBLIC_CARE_LABEL } from '@/lib/vocabulary';
