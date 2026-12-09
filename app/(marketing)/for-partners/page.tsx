@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/brand';
 import { Prose, Section, Stack } from '@/components/layout';
+import { Claim } from '@/components/Claim';
 
 export const metadata: Metadata = publicMetadata({
   title: 'For discharge planners and advisers',
@@ -57,13 +58,15 @@ export default function ForPartners() {
 
       <Section title="What we do not offer" as="h2">
         <Prose>
+          {/* The registered sentence, then the provision it answers to. A
+            * professional reading this is assessing their own exposure, so the citation
+            * is the part they came for and the claim is the part that is bound. */}
+          <p><Claim id="model.no-referral-payment" /></p>
           <p>
-            There is no commission, no referral payment, no rewards tier and nothing of
-            value that flows back to you or your organisation for sending us work. Civil
-            Code § 1812.531 prohibits a nurses&rsquo; registry from dividing fees with a
-            physician, surgeon, nurse, hospital or patient, or with their agents or the
-            people who work for them &mdash; so we have not built the mechanism, and
-            there is no field in our system that could hold one.
+            Civil Code § 1812.531 prohibits a nurses&rsquo; registry from dividing fees
+            with a physician, surgeon, nurse, hospital or patient, or with their agents
+            or the people who work for them. There is no commission, no rewards tier and
+            nothing of value that flows back to an organisation for sending work here.
           </p>
           <p>
             What you get instead is a short list that fits, a callback that happens, and

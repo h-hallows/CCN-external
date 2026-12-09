@@ -1,9 +1,25 @@
 import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/brand';
 import { Prose, Section, Stack } from '@/components/layout';
+import { Claim } from '@/components/Claim';
+import { LEGAL_PAGES } from '@/content/legal/dates';
 import {
-  PRIVACY_LAST_REVIEWED, privacyCommitments, type PrivacyCommitment,
+  privacyCommitments, type PrivacyCommitment,
 } from '@/lib/site';
+
+/**
+ * The gated dates for this route, from the one file the build checks.
+ *
+ * `scripts/assert-claims.ts` fails on a legal page whose date is missing or in the
+ * future, and it reads `content/legal/dates.ts`. A second date defined anywhere else is
+ * a date nothing checks — which is what `PRIVACY_LAST_REVIEWED` was, two weeks stale, on
+ * the one page whose whole subject is what we do and when we changed it.
+ */
+function privacyDates(): { effectiveDate: string; lastReviewed: string } {
+  const page = LEGAL_PAGES.find((p) => p.route === '/privacy');
+  if (!page) throw new Error('/privacy has no entry in content/legal/dates.ts');
+  return { effectiveDate: page.effectiveDate, lastReviewed: page.lastReviewed };
+}
 
 /**
  * What this site collects, where it goes, and who can see it.
@@ -233,9 +249,8 @@ export default function Privacy() {
             should be treating it as one.
           </p>
           <p>
-            There is no analytics service on this site, no advertising script, and
-            nothing embedded from anywhere else. No part of a form is sent to a third
-            party.
+            <Claim id="privacy.no-third-party" /> No part of a form is sent to a third
+            party either.
           </p>
           <p>
             The companies that hold or carry this on our behalf — the hosting, the
@@ -288,12 +303,24 @@ export default function Privacy() {
               days. Signing out deletes the session it refers to.
             </li>
             <li>
-              <strong>No third-party analytics, anywhere on this site.</strong> Nothing
-              here loads a script, an image or a frame from anybody else, so no other
-              company is told that you read this page. That is a deliberate choice and
-              not an oversight: the pages that matter most to measure are the ones about
-              arranging care for somebody, and we are not prepared to hand a record of
-              who read those to a third party in exchange for a chart.
+              {/*
+                * FROM THE REGISTER, not retyped. `privacy.no-third-party` lists
+                * `/privacy` as its surface and the register's comment on it says "the
+                * claim's text is the only place that sentence lives in the codebase" —
+                * while this page carried two hand-typed paraphrases of it and imported
+                * no `Claim` at all. They had already drifted: the registered sentence
+                * says "this site" and "these pages", and these said "here" and "this
+                * page".
+                *
+                * The reasoning after it stays as prose, because it is a reason rather
+                * than a claim: nothing in the schema makes "we are not prepared to" true
+                * or false.
+                */}
+              <strong><Claim id="privacy.no-third-party" /></strong> That is a
+              deliberate choice and not an oversight: the pages that matter most to
+              measure are the ones about arranging care for somebody, and we are not
+              prepared to hand a record of who read those to a third party in exchange
+              for a chart.
             </li>
             <li>
               <strong>Eight things we count, in our own records.</strong> That the
@@ -446,9 +473,32 @@ export default function Privacy() {
 
       <Section title="When this changes" as="h2">
         <Prose>
+          {/*
+            * TWO DATES, BOTH FROM THE GATED SOURCE. This printed one date and it was
+            * the wrong one: `PRIVACY_LAST_REVIEWED` in `lib/site.ts` said 2026-11-23,
+            * nothing gated it, and `content/legal/dates.ts` — which
+            * `scripts/assert-claims.ts` fails the build over, for a missing or future
+            * date — said 2026-12-07. The page imported neither it nor the effective
+            * date, and Bus. & Prof. Code § 22575(b)(5) asks the notice to identify its
+            * effective date. `/terms` does this correctly; this page did not, and
+            * `tests/legalPages.test.ts` asserted it only against the terms source.
+            */}
           <p>
-            This notice is part of the site and changes with it. Last gone through
-            on <span className="nums">{PRIVACY_LAST_REVIEWED}</span>.
+            This notice is part of the site and changes with it. It took effect on{' '}
+            <span className="nums">{privacyDates().effectiveDate}</span> and was last
+            gone through on{' '}
+            <span className="nums">{privacyDates().lastReviewed}</span>.
+          </p>
+          {/*
+            * Do Not Track, which § 22575(b)(5) asks an operator to respond to. The
+            * honest answer here is short, because there is nothing to respond to: no
+            * script of anybody else's runs on these pages, so there is no tracking for a
+            * signal to switch off.
+            */}
+          <p>
+            Browsers can send a Do Not Track signal. Nothing on these pages tracks
+            anybody across other sites in the first place, so there is nothing for that
+            signal to switch off, and it changes nothing about how they behave.
           </p>
         </Prose>
       </Section>

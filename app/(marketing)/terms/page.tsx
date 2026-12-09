@@ -146,8 +146,10 @@ export default function Terms() {
               people;
             </li>
             <li>
-              set, suggest, cap or negotiate what anybody charges — the rate is theirs and
-              stays negotiable between you and them;
+              {/* The registered sentence, inside the list of what this registry does
+                * not do. `/terms` is the document a court reads, which is the surface
+                * where a retyped version of a bound claim matters most. */}
+              <Claim id="model.rate-not-set-by-us" />
             </li>
             <li>direct, supervise or evaluate the work they do for you;</li>
             <li>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CLAIMS } from '@h-hallows/core/claims';
+import { CLAIMS, claimsOn } from '@h-hallows/core/claims';
 import { Claim } from '@/components/Claim';
 import { Prose, Section, Stack } from '@/components/layout';
 import { STATUTORY_DISCLOSURES } from '@/lib/standing';
@@ -22,6 +22,21 @@ export const dynamic = 'force-dynamic';
  * src/claims/registry.mjs` appears here, and one withheld for want of a measurement
  * disappears, without this file changing.
  *
+ * AND THIS PAGE IS A SURFACE LIKE ANY OTHER, which it previously was not. It iterated
+ * `CLAIMS` directly, so it printed the TEXT of every claim in the register — including
+ * `response.first-referral-24h`, which is withheld, under a heading saying we are not
+ * saying it yet. The register's own note on that claim calls it "the clearest test of
+ * whether the register is real: if this claim ships before its measurement, the register
+ * is decoration." It had shipped, to the one reader who would check. It also printed
+ * `review.request-asks-about-the-registry`, whose only surface is an email to a
+ * household about its own caregiver, to a care manager who is neither.
+ *
+ * A PAGE THAT PRINTS THE REGISTER STILL HAS TO OBEY IT. So the sentences come from
+ * `claimsOn('/partner/standing')`, the withheld section prints what a claim is waiting
+ * on and never the claim, and anything the register holds for another surface is listed
+ * by id — which keeps the page a complete account of the register without making it a
+ * way around the register.
+ *
  * WHY SHOW A PROFESSIONAL THE EXPOSURE COLUMN. Because they are assessing theirs. A care
  * manager who recommends a registry that gets a § 1812.533 complaint has a problem of
  * their own, and the honest thing to put in front of them is which provisions we are
@@ -38,9 +53,21 @@ const KIND_NOTE: Record<string, string> = {
   statutory: 'A restatement of the statute, bound to the text it restates.',
 };
 
+/** This page's own route, which is what it is allowed to print. */
+const SURFACE = '/partner/standing';
+
 export default function PartnerStanding() {
-  const published = CLAIMS.filter((c) => !c.withheldUntil);
+  const published = claimsOn(SURFACE);
   const withheld = CLAIMS.filter((c) => c.withheldUntil);
+  /*
+   * Registered, published somewhere, and not here. Listed by id and exposure so the
+   * account stays complete: a reader can see that the register holds more than this page
+   * shows them, and where. Printing the sentence instead would make this page the
+   * loophole in the mechanism it exists to demonstrate.
+   */
+  const elsewhere = CLAIMS.filter(
+    (c) => !c.withheldUntil && !published.some((p) => p.id === c.id),
+  );
 
   return (
     <Stack gap="lg">
@@ -91,17 +118,54 @@ export default function PartnerStanding() {
               * withheld because the measurement does not support a sentence yet. A
               * colleague reading that learns more about how this business is run than
               * any paragraph of ours could tell them.
+              *
+              * WHICH IS EXACTLY WHY THE SENTENCE CANNOT BE HERE. The section's whole
+              * force is that the claim is not being made, and printing it in order to
+              * say we are not making it makes it. The id, the binding kind and what it
+              * waits on carry the point and publish nothing.
               */}
             <p>
               Claims registered here and not published, because what would make them
-              true is not there yet. They are listed for the same reason the rest are.
+              true is not there yet. The sentence itself is not printed — a withheld
+              claim that appears in print, even beside a caveat, has been published.
+              What it is waiting on is the part worth reading anyway.
             </p>
             <ul>
               {withheld.map((claim) => (
                 <li key={claim.id} style={{ marginBottom: '.6rem' }}>
-                  <span style={{ color: 'var(--ink-2)' }}>{claim.text}</span>
+                  <code style={{ fontSize: 'var(--step--1)' }}>{claim.id}</code>
+                  <br />
+                  <span style={{ color: 'var(--ink-2)' }}>
+                    {KIND_NOTE[claim.kind] ?? claim.kind}
+                  </span>
                   <br />
                   <span className="label">Waiting on: {claim.withheldUntil}</span>
+                </li>
+              ))}
+            </ul>
+          </Prose>
+        </Section>
+      ) : null}
+
+      {elsewhere.length > 0 ? (
+        <Section title="Registered, and published somewhere other than here" as="h2">
+          <Prose>
+            <p>
+              The register is the whole business, not this page. These are published
+              elsewhere on surfaces named in the register, and what each one is
+              answerable under is below. The sentence is not reprinted here, because a
+              claim means what it says to the reader it was written for — one of these
+              is addressed to a family about the person in their house, and reprinting
+              it for a colleague would change what it says without changing a word.
+            </p>
+            <ul>
+              {elsewhere.map((claim) => (
+                <li key={claim.id} style={{ marginBottom: '.6rem' }}>
+                  <code style={{ fontSize: 'var(--step--1)' }}>{claim.id}</code>
+                  <br />
+                  <span className="label">
+                    {claim.exposure.join(' · ')} — on {claim.surfaces.join(', ')}
+                  </span>
                 </li>
               ))}
             </ul>

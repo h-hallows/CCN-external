@@ -39,7 +39,9 @@
  */
 import { claim } from '@h-hallows/core/claims';
 import { pdfDocument, type Block, type PdfDocument } from './pdf';
-import { DISPLAY_NAME, brandBlockers, contactLine } from './brand';
+import {
+  DISPLAY_NAME, brandBlockers, contactLine, contactResolved, usingPlaceholderName,
+} from './brand';
 
 /** The surface the register must permit a claim on before it may appear here. */
 export const SHEET_SURFACE = '/partner/sheet';
@@ -179,9 +181,48 @@ function dateLine(today: Date): string {
  * Re-exported rather than inlined at the route so the reason travels with the document:
  * the next surface that wants this PDF — an email attachment, say — asks the same
  * question of the same function instead of remembering that there was one.
+ *
+ * AND IT IS NO LONGER `brandBlockers()` VERBATIM, because the reasoning that empties
+ * that list before launch is about a WEB DEPLOYMENT and this is not one.
+ *
+ * `brandBlockers()` returns `[]` while `nameIsFiled()` is false, and says why: "a
+ * deployment nobody has been pointed at, which tells every crawler to stay away and says
+ * on every page that its name is a stand-in, is not advertising — it is somebody looking
+ * at their own software." Every clause of that is true of a page and false of this
+ * document. It is served `content-disposition: attachment`, so it leaves the deployment;
+ * `claimSheet.ts` argues ten lines above that a care manager handing it to a family makes
+ * it an advertisement; and `StatutoryFooter` prints "Pre-launch. The name above is a
+ * stand-in and this site is not indexed" on every page while this printed no equivalent.
+ *
+ * So the sheet generated today, with `blockers: []` and `contact: false` on the live
+ * deployment, carried a § 1812.533(b)(2) line reading "CCN — Telephone pending." into
+ * somebody's hands.
+ *
+ * A document asks for the real name and a real contact regardless of launch state. The
+ * route answers 503 until then, which is the right failure: a care manager who cannot
+ * generate a handout asks why, and a family handed one with a placeholder on it does not.
  */
 export function sheetBlockers(): string[] {
-  return brandBlockers();
+  const blockers = brandBlockers();
+  if (blockers.length > 0) return blockers;
+
+  const missing: string[] = [];
+  if (usingPlaceholderName()) {
+    missing.push(
+      'The registry name is still a stand-in. This document is handed to a family and '
+      + 'leaves this deployment, so § 1812.533(b)(2) wants the registry\'s correct name '
+      + 'on it — NEXT_PUBLIC_LEGAL_NAME, which is blocked on counsel clearing the '
+      + 'trading name.',
+    );
+  }
+  if (!contactResolved()) {
+    missing.push(
+      'Neither NEXT_PUBLIC_PHONE nor NEXT_PUBLIC_STREET is set. A handout a family '
+      + 'keeps is useless without a way to reach somebody, and § 1812.533(b)(2) '
+      + 'requires the address or telephone number in an advertisement.',
+    );
+  }
+  return missing;
 }
 
 export function claimSheetPdf(today: Date): PdfDocument & { rendered: string[] } {

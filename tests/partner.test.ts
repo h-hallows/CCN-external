@@ -21,6 +21,7 @@ import { recordPartnerReferral } from '@/lib/intake';
 import { PartnerReferralSchema } from '@/lib/schemas/intake';
 import { ROOT, code, rel, walk } from './importGraph';
 import type { PortalSession } from '@/lib/session';
+import { claim } from '@h-hallows/core/claims';
 
 let db: DbHandle;
 let partnerId: string;
@@ -268,11 +269,34 @@ describe('there is nowhere to put a referral payment', () => {
   });
 
   it('says plainly that there is no payment, where a partner will read it', () => {
-    const refer = code(path.join(ROOT, 'app/(marketing)/refer/page.tsx'));
-    const portal = code(path.join(ROOT, 'app/(partner)/partner/page.tsx'));
-    for (const [where, src] of [['/refer', refer], ['/partner', portal]] as const) {
-      expect(src, `${where} does not mention that there is no payment`)
-        .toMatch(/no payment|not pay for referrals|no commission/i);
+    /*
+     * ASKS THE REGISTER, NOT THE PAGE'S TYPING. This grepped the source for "no
+     * payment|not pay for referrals|no commission", which passed while each page carried
+     * its own wording of the same fact — three of them, drifting independently — and
+     * went red the moment they were replaced by the registered sentence.
+     *
+     * So it now checks two things that together say more than the grep did: that each
+     * page renders `model.no-referral-payment`, and that the registered sentence
+     * actually says there is no payment. A reworded claim fails here rather than
+     * silently emptying three pages of their § 1812.531 statement.
+     */
+    const registered = claim('model.no-referral-payment');
+    expect(registered, 'model.no-referral-payment is not in the register').toBeDefined();
+    expect(registered!.text, 'the registered sentence no longer denies a payment')
+      .toMatch(/no payment/i);
+
+    const PAGES: Record<string, string> = {
+      'app/(marketing)/refer/page.tsx': '/refer',
+      'app/(partner)/partner/page.tsx': '/partner',
+      'app/(marketing)/for-partners/page.tsx': '/for-partners',
+    };
+    for (const [file, route] of Object.entries(PAGES)) {
+      expect(code(path.join(ROOT, file)), `${file} does not render the no-payment claim`)
+        .toMatch(/<Claim\s+id="model\.no-referral-payment"/);
+      // And the register has to have placed it there, named rather than derived from
+      // the path — a mapping somebody has to write is a mapping somebody has to mean.
+      expect(registered!.surfaces, `${route} is not a surface for this claim`)
+        .toContain(route);
     }
   });
 });

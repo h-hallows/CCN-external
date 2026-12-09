@@ -232,6 +232,105 @@ describe('the sheet is an advertisement, so it is gated like one', () => {
     expect(page).toContain('(310) 555-0000');
   });
 
+  /**
+   * Run `sheetBlockers()` under a chosen environment, restoring whatever was there.
+   *
+   * The suite sets a filed name and a telephone number globally, which is the configured
+   * state — so every assertion about the UNconfigured state has to unset them, and
+   * leaking that to the next test would turn the file green for the wrong reason.
+   */
+  async function blockersWith(env: Record<string, string | undefined>): Promise<string[]> {
+    const keys = ['NEXT_PUBLIC_LEGAL_NAME', 'NEXT_PUBLIC_PHONE', 'NEXT_PUBLIC_STREET',
+      'NEXT_PUBLIC_NAME_IS_FILED'];
+    const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    try {
+      for (const k of keys) delete process.env[k];
+      for (const [k, v] of Object.entries(env)) {
+        if (v !== undefined) process.env[k] = v;
+      }
+      vi.resetModules();
+      const { sheetBlockers } = await import('@/lib/claimSheet');
+      return sheetBlockers();
+    } finally {
+      for (const k of keys) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k]!;
+      }
+      vi.resetModules();
+    }
+  }
+
+  describe('the handout is a document, so it does not wait for launch to need a name', () => {
+    /*
+     * `sheetBlockers()` WAS `brandBlockers()` VERBATIM, and that is the bug.
+     *
+     * `brandBlockers()` returns `[]` before launch, and its reasoning is explicit about
+     * what it is reasoning about: "a deployment nobody has been pointed at, which tells
+     * every crawler to stay away and says on every page that its name is a stand-in, is
+     * not advertising — it is somebody looking at their own software."
+     *
+     * Every clause of that is true of a page and false of this PDF. It is served
+     * `content-disposition: attachment`; `claimSheet.ts` itself argues that a care
+     * manager handing it to a family makes it an advertisement; and `StatutoryFooter`
+     * prints a pre-launch marker on every page while the document printed none. On the
+     * live deployment — `blockers: []`, `contact: false`, `nameIsFiled: false` — the
+     * route generated a sheet whose § 1812.533(b)(2) line read "CCN — Telephone
+     * pending."
+     */
+    it('refuses while the name is a stand-in, launched or not', async () => {
+      const blockers = await blockersWith({});
+      expect(blockers.length, 'the sheet generates under a placeholder name')
+        .toBeGreaterThan(0);
+      expect(blockers.join(' ')).toMatch(/stand-in|NEXT_PUBLIC_LEGAL_NAME/);
+    });
+
+    it('refuses while there is no way to reach anybody', async () => {
+      const blockers = await blockersWith({ NEXT_PUBLIC_LEGAL_NAME: 'Test Registry LLC' });
+      expect(blockers.length, 'a family would be handed a sheet with no contact on it')
+        .toBeGreaterThan(0);
+      expect(blockers.join(' ')).toMatch(/NEXT_PUBLIC_PHONE|NEXT_PUBLIC_STREET/);
+    });
+
+    it('refuses with a name and a contact configured but the name not filed', async () => {
+      /*
+       * THE EXACT LIVE STATE, and the one the old code generated under. `nameIsFiled()`
+       * is the separate switch, so with it unset the site renders the STAND-IN name
+       * whatever `NEXT_PUBLIC_LEGAL_NAME` holds — and the handout would print the
+       * stand-in on the § 1812.533(b)(2) line.
+       *
+       * `brandBlockers()` returns `[]` here by design, and correctly so for a page
+       * nobody has been pointed at. This is where the document has to part company with
+       * it, and this assertion is the only one in the file that fails under the old
+       * `sheetBlockers = brandBlockers`.
+       */
+      const blockers = await blockersWith({
+        NEXT_PUBLIC_LEGAL_NAME: 'Test Registry LLC',
+        NEXT_PUBLIC_PHONE: '(310) 555-0000',
+      });
+      expect(blockers.length, 'the handout generates under the stand-in name')
+        .toBeGreaterThan(0);
+      expect(blockers.join(' ')).toMatch(/stand-in/);
+    });
+
+    it('generates once the name is filed and a contact exists', async () => {
+      // The positive control. Without it every assertion above is satisfied by a
+      // function that always refuses, which is a different defect with the same results.
+      expect(await blockersWith({
+        NEXT_PUBLIC_NAME_IS_FILED: '1',
+        NEXT_PUBLIC_LEGAL_NAME: 'Test Registry LLC',
+        NEXT_PUBLIC_PHONE: '(310) 555-0000',
+      })).toEqual([]);
+    });
+
+    it('a street address is enough, because § 1812.533(b)(2) asks for either', async () => {
+      expect(await blockersWith({
+        NEXT_PUBLIC_NAME_IS_FILED: '1',
+        NEXT_PUBLIC_LEGAL_NAME: 'Test Registry LLC',
+        NEXT_PUBLIC_STREET: '1 Example Ave, Los Angeles CA 90067',
+      })).toEqual([]);
+    });
+  });
+
   it('refuses to generate when a filed name is claimed and not supplied', async () => {
     const name = process.env.NEXT_PUBLIC_LEGAL_NAME;
     const phone = process.env.NEXT_PUBLIC_PHONE;

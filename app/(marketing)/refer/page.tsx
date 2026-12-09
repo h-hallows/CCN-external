@@ -5,6 +5,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { getPortalSession } from '@/lib/session';
 import { partnerIdentity } from '@/lib/partner';
 import { Prose, Section, Stack } from '@/components/layout';
+import { Claim } from '@/components/Claim';
 
 /*
  * Request-dependent again, and this time it genuinely is.
@@ -73,13 +74,23 @@ export default async function Refer() {
             * to disclose, and a planner who has been offered something elsewhere needs
             * to know why we are different.
             */}
+          {/*
+            * FROM THE REGISTER, and "we never will" is gone.
+            *
+            * `model.no-referral-payment` is bound to the two-list money sweep in core —
+            * 22 money words against 6 parties in 11 shapes, with four planted columns
+            * proving it catches them. That binding substantiates the present tense
+            * exactly: there is nowhere in the records to put a referral payment.
+            *
+            * It cannot substantiate "and we never will", which is a promise about future
+            * conduct that no sweep of a current schema can hold. Four words, cut, and
+            * the sentence is stronger for being only what is provable.
+            */}
+          <p><Claim id="model.no-referral-payment" /></p>
           <p>
-            There is no payment of any kind for a referral, in either direction. We do
-            not pay for referrals and we never will — a nurses&rsquo; registry is
-            forbidden from sharing fees with a physician, hospital or their staff, and
-            we would rather build this on being useful. Nothing here is a commission,
-            a rebate or a rewards scheme, and there is nowhere in our records to put
-            one.
+            Civil Code § 1812.531 forbids a nurses&rsquo; registry from sharing fees
+            with a physician, hospital or their staff. Nothing here is a commission, a
+            rebate or a rewards scheme.
           </p>
         </Prose>
       </Section>

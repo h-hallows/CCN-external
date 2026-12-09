@@ -50,7 +50,17 @@ describe('the lint opts in to R21', () => {
      * the household portal and on the partner page. A promise is never ratcheted.
      */
     const max = Number(/--claims-max (\d+)/.exec(pkg.scripts['lint:copy'] ?? '')?.[1]);
-    expect(max).toBeLessThanOrEqual(158);
+    /*
+     * THE CEILING FOLLOWS THE COUNT DOWN, which it was not doing. It sat at 158 — the
+     * high-water mark from the jump described above — while the script had been walked
+     * down to 144, so the test that exists to stop the baseline drifting up permitted a
+     * climb of fourteen before it would have said anything.
+     *
+     * A ratchet whose pawl is fourteen teeth behind is a ratchet for the first fourteen
+     * turns only. The ceiling is now the committed value, so lowering the script is a
+     * two-line change and raising it is a visible one.
+     */
+    expect(max).toBeLessThanOrEqual(139);
   });
 
   it('runs the lint before the typecheck and the tests', () => {
@@ -149,11 +159,30 @@ describe('the claims this platform may render', () => {
     walk('components');
     walk('content');
 
+    /*
+     * A CALL SITE, NOT A MENTION, and the difference is the whole value of this check.
+     *
+     * It used to assert the id string appeared nowhere in any source file, which is both
+     * too strong and too weak. Too strong: `/partner/standing` prints the register to a
+     * care manager and legitimately NAMES this id as data, under a heading saying the
+     * sentence is published elsewhere and why it is not reprinted here — naming a claim
+     * is not making it. Too weak: that page used to iterate `CLAIMS` and print
+     * `claim.text` without naming a single id, so it rendered this claim's wording in
+     * full while this assertion passed. That is the same mistake
+     * `scripts/assert-claims.ts` records finding in itself, where `text.includes(testId)`
+     * became a match on the test title.
+     *
+     * So this now matches the two ways a claim's WORDING can reach a page — the
+     * component and the helper — and `tests/claimSurfaces.test.ts` asserts the rendered
+     * output, which is the version that cannot be defeated by indirection.
+     */
     for (const file of files) {
       const text = readFileSync(join(ROOT, file), 'utf8');
       for (const id of channelOnly) {
-        expect(text, `${file} renders ${id}, which only goes out by email`)
-          .not.toContain(id);
+        const callSite = new RegExp(
+          `<Claim\\s[^>]*id=["'\`]${id}["'\`]|claimText\\(\\s*["'\`]${id}["'\`]`);
+        expect(text, `${file} renders the wording of ${id}, which only goes out by email`)
+          .not.toMatch(callSite);
       }
     }
   });

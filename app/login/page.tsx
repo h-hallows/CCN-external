@@ -10,6 +10,8 @@ import { rateLimit } from '@/lib/rateLimit';
 import { databaseAvailable } from '@/lib/availability';
 import { Unavailable } from '@/components/Unavailable';
 import { Main } from '@/components/layout';
+import { PortalContact } from '@/components/PortalContact';
+import { contactResolved } from '@/lib/brand';
 
 export const metadata: Metadata = { title: 'Sign in', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -237,8 +239,40 @@ export default async function Login({
       </form>
 
       <p style={{ marginTop: '2rem', fontSize: 'var(--step--1)', color: 'var(--ink-3)' }}>
-        Access is by invitation. If you are arranging care for the first time, please
-        call us instead.
+        Access is by invitation. If you are arranging care for the first time, start
+        with the enquiry form and we will call you.
+      </p>
+
+      {/*
+        * THE WAY TO REACH A PERSON, ON THE ONE PAGE THAT TELLS FOUR AUDIENCES TO CALL.
+        *
+        * Four error branches above end in "call us and we will let you in by hand", and
+        * `/login` renders inside `<Main>` alone — no marketing layout, so no
+        * `StatutoryFooter`, and until now no contact of any kind. There was no telephone
+        * number, no address, and no link to any page carrying one, on the single door to
+        * the household portal, the nurse portal, the partner portal and the admin
+        * surface.
+        *
+        * It is not hypothetical: with no mail provider configured, `sendLink` redirects
+        * EVERY attempt to `?error=mail`. So every one of the four audiences arrives at a
+        * page telling them to telephone a business whose number this deployment does not
+        * have.
+        *
+        * `PortalContact` self-suppresses while `contactResolved()` is false rather than
+        * printing a stand-in — a number that does not ring is worse than none, because
+        * somebody tries it at the moment they need it. So when it suppresses, point at
+        * the one thing a visitor can actually do instead, which is the form that makes us
+        * ring them.
+        */}
+      <p style={{ marginTop: '.75rem', fontSize: 'var(--step--1)' }}>
+        {contactResolved()
+          ? <PortalContact />
+          : (
+            <span style={{ color: 'var(--ink-3)' }}>
+              No telephone number is published for this deployment yet. Use the{' '}
+              <a href="/enquire">enquiry form</a> and we will call you.
+            </span>
+          )}
       </p>
     </div>
     </Main>

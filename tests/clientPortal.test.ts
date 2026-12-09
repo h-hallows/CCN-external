@@ -9,6 +9,17 @@
  * The profile is the one field a household may write anywhere in this system, so what
  * it may NOT write is tested at least as hard as what it may.
  */
+/*
+ * AREA VALUES ARE LABELS, NOT SLUGS, and these fixtures used to write slugs.
+ *
+ * Migration 0061 refuses a machine slug in `households.cr_area` — `santa_monica`
+ * matches no provider, ever, silently, which `src/domain/areas.ts` calls the worst bug
+ * shape in the system. The fixtures here wrote exactly that, and they passed because
+ * they were internally consistent: a slug household against a slug provider matches
+ * itself. The seed writes labels on BOTH sides (`areas: ['Century City', 'Westwood']`,
+ * `cr_area: 'Beverly Hills'`), so these fixtures were modelling a pairing that cannot
+ * occur in the running system.
+ */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -74,7 +85,7 @@ beforeAll(async () => {
     // § 1812.524 on the referred provider rather than the care type. This fixture is
     // about what a household may read, not about that gate.
     `INSERT INTO households (display_name, dm_name, cr_area, status, physician_name)
-     VALUES ('W7 fixture household', 'W7 decision maker', 'brentwood', 'active',
+     VALUES ('W7 fixture household', 'W7 decision maker', 'Brentwood', 'active',
              'Dr W7 Fixture')
      RETURNING id`);
   // The patient's name and address: ASSIGNMENT_LOG_INSERT reads them from the household
@@ -86,7 +97,7 @@ beforeAll(async () => {
       WHERE id = $1`, [household.id]);
   const other = await one<{ id: string }>(
     `INSERT INTO households (display_name, dm_name, cr_area, status)
-     VALUES ('W7 fixture onlooker', 'W7 onlooker', 'malibu', 'active')
+     VALUES ('W7 fixture onlooker', 'W7 onlooker', 'Malibu', 'active')
      RETURNING id`);
 
   primaryId = (await one<{ id: string }>(
@@ -877,7 +888,7 @@ describe('which wording each document was', () => {
      */
     const [h] = await db.query<{ id: string }>(
       `INSERT INTO households (display_name, dm_name, cr_area, status, physician_name)
-       VALUES ('W7 superseded wording', 'Superseded DM', 'brentwood', 'active',
+       VALUES ('W7 superseded wording', 'Superseded DM', 'Brentwood', 'active',
                'Dr W7 Fixture')
        RETURNING id`);
     const [k] = await db.query<{ id: string }>(

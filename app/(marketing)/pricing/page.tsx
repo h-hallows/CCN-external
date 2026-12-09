@@ -5,6 +5,7 @@ import {
   CREDENTIAL_LABEL, CREDENTIAL_ORDER, formatRange, rateState, type RateRange,
 } from '@/lib/rates';
 import { EMBARGO_DAYS, feeCommitments, type FeeCommitment } from '@/lib/feeSchedule';
+import { Claim } from '@/components/Claim';
 
 export const metadata: Metadata = publicMetadata({
   title: 'Rates and fees',
@@ -99,10 +100,20 @@ export default async function Pricing() {
             rate and agrees it with you directly. Our fee is what we charge the
             household for finding them, and it is the only money we take.
           </p>
+          {/*
+            * FROM THE REGISTER. `model.rate-not-set-by-us` is bound to
+            * `I5.rates-provider-set`, which asserts that `providers.rate_hourly` has no
+            * column default and that no column is named like a suggested or capped rate
+            * — which is this sentence and nothing weaker. It was typed out here and on
+            * five other surfaces, as six independent paragraphs.
+            *
+            * The sentence after it stays prose: it is a consequence of the first, and
+            * nothing in the schema makes "experience is priced" true or false.
+            */}
+          <p><Claim id="model.rate-not-set-by-us" /></p>
           <p>
-            We neither set nor cap what anyone charges. A provider whose rate sits above a
-            range is not excluded from a short list — experience is priced, and sometimes
-            the right person costs more.
+            A provider whose rate sits above a range is not excluded from a short
+            list — experience is priced, and sometimes the right person costs more.
           </p>
         </Prose>
       </Section>

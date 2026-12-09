@@ -5,6 +5,7 @@ import { OUTCOME_NOTE, partnerReferrals, referralStanding } from '@/lib/partner'
 import { contactLine, contactResolved, OPERATOR_NAME } from '@/lib/brand';
 import { CARE_LABEL, AREA_LABEL } from '@/lib/opportunities';
 import { Prose, Section, Stack } from '@/components/layout';
+import { Claim } from '@/components/Claim';
 
 export const dynamic = 'force-dynamic';
 
@@ -132,12 +133,15 @@ export default async function PartnerView() {
             * § 0.1 and § 1812.531, said again where somebody signed in will read it.
             * The partner programme is a convenience and a service and nothing else.
             */}
+          {/* Said again where somebody signed in will read it, and now from the same
+            * registered sentence as the two public pages rather than a third wording of
+            * it. "Not later without a lawyer saying otherwise" is gone with the rest of
+            * the future tense: the binding is over the schema as it stands. */}
+          <p><Claim id="model.no-referral-payment" /></p>
           <p>
-            There is no payment attached to any of this, in either direction, and there
-            is nowhere in our records to record one. A nurses&rsquo; registry is
-            forbidden from sharing fees with a physician, hospital or their staff, so
-            there is no commission, no rebate and no rewards scheme here — not now and
-            not later without a lawyer saying otherwise.
+            Civil Code § 1812.531 forbids a nurses&rsquo; registry from sharing fees
+            with a physician, hospital or their staff. There is no commission, no rebate
+            and no rewards scheme here.
           </p>
           <p>
             {OPERATOR_NAME

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/brand';
 import { Prose, Section, Stack } from '@/components/layout';
+import { Claim } from '@/components/Claim';
 
 export const metadata: Metadata = publicMetadata({
   title: 'Vetting',
@@ -51,12 +52,22 @@ export default function Vetting() {
 
       <Section title="And then we keep checking" as="h2">
         <Prose>
+          {/*
+            * FROM THE REGISTER. `screening.lapsed-excluded` is bound to
+            * `I12.ineligible-cannot-reach-a-bench` — migration 0030's trigger on
+            * `published_shortlist_items`, which refuses a deleted, inactive, blocked or
+            * lapsed provider.
+            *
+            * "THERE IS NO OVERRIDE" IS WHY IT NEEDED BINDING. A universal with no
+            * exception is the strongest form of claim and the easiest to break quietly,
+            * one urgent discharge at a time. A trigger cannot be persuaded, which is a
+            * different kind of statement from a policy and is the one this page makes.
+            */}
           <p>
-            A credential that was current in March can lapse in September. Every expiry is
-            tracked, and anyone whose required credential has lapsed is excluded from
-            every short list until it is current again. There is no override for that — not
-            for a favourite, not for an urgent discharge.
+            A credential that was current in March can lapse in September.{' '}
+            <Claim id="screening.lapsed-excluded" />
           </p>
+          <p>Not for a favourite, and not for an urgent discharge.</p>
           <p>
             We also re-confirm each verification periodically, because a check from two
             years ago tells you about two years ago.

@@ -12,6 +12,17 @@
  * These run through the real action, which runs through `asPortalUser`, which drops to
  * the non-owning `ccn_app` role. Without that the policies would be present and inert.
  */
+/*
+ * AREA VALUES ARE LABELS, NOT SLUGS, and these fixtures used to write slugs.
+ *
+ * Migration 0061 refuses a machine slug in `households.cr_area` — `santa_monica`
+ * matches no provider, ever, silently, which `src/domain/areas.ts` calls the worst bug
+ * shape in the system. The fixtures here wrote exactly that, and they passed because
+ * they were internally consistent: a slug household against a slug provider matches
+ * itself. The seed writes labels on BOTH sides (`areas: ['Century City', 'Westwood']`,
+ * `cr_area: 'Beverly Hills'`), so these fixtures were modelling a pairing that cannot
+ * occur in the running system.
+ */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -73,11 +84,11 @@ beforeAll(async () => {
   // about.
   const household = await one<{ id: string }>(
     `INSERT INTO households (display_name, dm_name, cr_area, status)
-     VALUES ('W6 fixture household', 'Fixture decision maker', 'century_city', 'active')
+     VALUES ('W6 fixture household', 'Fixture decision maker', 'Century City', 'active')
      RETURNING id`);
   const otherHousehold = await one<{ id: string }>(
     `INSERT INTO households (display_name, dm_name, cr_area, status)
-     VALUES ('W6 fixture onlooker', 'Fixture onlooker', 'westwood', 'active')
+     VALUES ('W6 fixture onlooker', 'Fixture onlooker', 'Westwood', 'active')
      RETURNING id`);
   const kase = await one<{ id: string }>(
     `INSERT INTO cases (household_id, status, care, urgency)

@@ -5,6 +5,7 @@ import { NO_FEE_TO_YOU } from '@/lib/proState';
 import { SaveForm, fieldStyle } from '@/components/SaveForm';
 import { updateRate } from '../actions';
 import { Labelled, Prose, Section, Stack } from '@/components/layout';
+import { Claim } from '@/components/Claim';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,10 +27,10 @@ export default async function ProRate() {
           * The only validation is that a number is a number above zero.
           */}
         <Prose>
-          <p>
-            You set this, and it stays negotiable with the household. We do not set it,
-            cap it, suggest it or take a share of it.
-          </p>
+          {/* The same registered sentence the household reads on /pricing, which is
+            * the point of it being one claim: a nurse and a family are told the same
+            * thing about the rate, from the same binding. */}
+          <p><Claim id="model.rate-not-set-by-us" /></p>
           <p>{NO_FEE_TO_YOU}</p>
           <p style={{ fontSize: 'var(--step--1)', color: 'var(--ink-3)' }}>
             Leave it empty if you would rather talk about it. That is a normal answer

@@ -89,8 +89,16 @@ export function telHref(): string | null {
   return `tel:${line.trim().startsWith('+') ? '+' : ''}${digits}`;
 }
 
-/** When the privacy notice was last gone through. Rendered on the page. */
-export const PRIVACY_LAST_REVIEWED = '2026-11-23';
+/*
+ * `PRIVACY_LAST_REVIEWED` WAS HERE AND IS GONE. It said '2026-11-23' and the privacy
+ * notice printed it, while `content/legal/dates.ts` — the file
+ * `scripts/assert-claims.ts` fails the build over — said '2026-12-07'. Two dates for one
+ * fact, and the page rendered the one nothing checked.
+ *
+ * A date on a legal page belongs in the gated source or nowhere. The page now reads
+ * `LEGAL_PAGES`, and prints the effective date too, which Bus. & Prof. Code
+ * § 22575(b)(5) asks for and this page did not carry at all.
+ */
 
 /**
  * The commitments in the privacy notice that this codebase cannot make for itself.

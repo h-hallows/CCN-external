@@ -10,6 +10,17 @@
  * "Decline takes no reason and sets no flag anywhere that could later read as a
  * performance record." The assertion below is that answering changes exactly one table.
  */
+/*
+ * AREA VALUES ARE LABELS, NOT SLUGS, and these fixtures used to write slugs.
+ *
+ * Migration 0061 refuses a machine slug in `households.cr_area` — `santa_monica`
+ * matches no provider, ever, silently, which `src/domain/areas.ts` calls the worst bug
+ * shape in the system. The fixtures here wrote exactly that, and they passed because
+ * they were internally consistent: a slug household against a slug provider matches
+ * itself. The seed writes labels on BOTH sides (`areas: ['Century City', 'Westwood']`,
+ * `cr_area: 'Beverly Hills'`), so these fixtures were modelling a pairing that cannot
+ * occur in the running system.
+ */
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DbHandle } from '@h-hallows/core/db';
@@ -96,7 +107,7 @@ beforeAll(async () => {
 
   const household = await one<{ id: string }>(
     `INSERT INTO households (display_name, dm_name, cr_area, status)
-     VALUES ('W9 fixture household', 'W9 decision maker', 'brentwood', 'active')
+     VALUES ('W9 fixture household', 'W9 decision maker', 'Brentwood', 'active')
      RETURNING id`);
   /*
    * `referred`, not `active`. Core 0036 refuses a transition into `active` on a case
@@ -123,7 +134,7 @@ beforeAll(async () => {
    */
   const engagedHousehold = await one<{ id: string }>(
     `INSERT INTO households (display_name, dm_name, cr_area, status)
-     VALUES ('W9 engaged household', 'W9 engaged decision maker', 'brentwood', 'active')
+     VALUES ('W9 engaged household', 'W9 engaged decision maker', 'Brentwood', 'active')
      RETURNING id`);
   engagedCaseId = (await one<{ id: string }>(
     `INSERT INTO cases (household_id, status, care, urgency, schedule, hours_per_week,
@@ -174,7 +185,7 @@ describe('an open opportunity says what the work is', () => {
 
   it('tells them the area, which they cannot read from the household row', async () => {
     const o = (await openOpportunities(me))[0]!;
-    expect(o.area).toBe('brentwood');
+    expect(o.area).toBe('Brentwood');
   });
 
   it('carries nothing else about the household', async () => {
