@@ -137,19 +137,31 @@ export async function caseSchedules(
      * it does not authorise... having them here lets the planner use the index instead
      * of evaluating `household_owns_case()` once per row."
      *
-     * READ UNFILTERED, DELIBERATELY. The obvious thing is to reuse `cases` above, which
-     * is already in hand — but that list is `status <> 'ended'`, so gaps on an ended case
-     * would stop appearing, and the policy lets them through today. That is a behaviour
-     * change dressed as an optimisation. One extra statement keeps the answer identical
-     * and still gets the index.
+     * READ UNFILTERED, AND THAT MEANS NO FILTER AT ALL — not even `deleted_at`.
      *
-     * It cannot widen anything: this runs under the household's own claim, so what comes
-     * back is already a subset of what the policy permits, and the policy stays in the
-     * migration where an edit to this file cannot reach it.
+     * The obvious thing is to reuse `cases` above, which is already in hand, but that
+     * list is `status <> 'ended'`, so gaps on an ended case would stop appearing while
+     * the policy lets them through. That is a behaviour change dressed as an
+     * optimisation, and the point of the extra statement is to avoid making one.
+     *
+     * THE FIRST VERSION OF THIS STATEMENT CARRIED `WHERE deleted_at IS NULL` AND WAS
+     * WRONG FOR THE SAME REASON. Neither `household_owns_case` (0003:88) nor
+     * `cases_household_select` (0003:173) filters `deleted_at`, so the gaps policy
+     * returns rows for a soft-deleted case — and narrowing to the undeleted ids would
+     * have silently dropped them, under a comment claiming the answer was identical.
+     * Avoiding one narrowing and introducing another is not better than introducing the
+     * first one openly.
+     *
+     * So: every case id the household can see, which is exactly the set the policy
+     * already authorises. If gaps on a removed case SHOULD stop appearing — an arguable
+     * position — that belongs in the policy, where it would apply to every reader,
+     * rather than in whichever query happens to be the fastest to change.
+     *
+     * It cannot widen anything either: this runs under the household's own claim, so
+     * what comes back is already a subset of what the policy permits, and the policy
+     * stays in the migration where an edit to this file cannot reach it.
      */
-    const ownCases = await tx.query<{ id: string }>(
-      `SELECT id FROM cases WHERE deleted_at IS NULL`,
-    );
+    const ownCases = await tx.query<{ id: string }>(`SELECT id FROM cases`);
     const gapCaseIds = ownCases.map((c) => c.id);
 
     type GapRow = {

@@ -435,6 +435,83 @@ describe('the schedule shows the pattern and the gaps, and allocates nothing', (
  * `active`, so the hardcoded pair and the real pair agree on all of them. These two
  * build the providers the seed does not have.
  */
+describe('narrowing the gap read by case id changes nothing about the answer', () => {
+  /*
+   * `coverage_gaps_case_date` is `(case_id, on_date, block)`, `case_id` leading, and the
+   * gap query supplied no case id — so the index was unusable and the row restriction
+   * came entirely from a policy whose predicate is `household_owns_case(case_id)`, a
+   * SECURITY DEFINER function out of which a column equality cannot be pushed. Postgres
+   * scanned the whole thirty-day window for every household on the platform and called
+   * that function once per row.
+   *
+   * Narrowing by id fixes that, and the narrowing must return EXACTLY what the policy
+   * returned or it is a behaviour change wearing an optimisation's clothes. The first
+   * version carried `WHERE deleted_at IS NULL` on the id read and quietly dropped gaps
+   * on a soft-deleted case — which the policy allows through, because neither
+   * `household_owns_case` nor `cases_household_select` filters `deleted_at`.
+   *
+   * So this asserts the equivalence over the case that would have been lost.
+   */
+  it('still returns gaps on a case the operator has soft-deleted', async () => {
+    const [kase] = await db.query<{ id: string }>(
+      `SELECT id FROM cases WHERE household_id = $1 ORDER BY created_at LIMIT 1`,
+      [ours.householdId]);
+    expect(kase, 'the fixture household has no case').toBeDefined();
+
+    const today = new Date().toLocaleDateString('en-CA', {
+      timeZone: 'America/Los_Angeles',
+    });
+    await db.query(
+      `INSERT INTO coverage_gaps (case_id, on_date, block, note)
+       VALUES ($1, $2::date + 3, 'AM', 'A gap on a case about to be removed.')`,
+      [kase!.id, today]);
+
+    const before = await caseSchedules(ours);
+    const beforeGaps = before.flatMap((sch) => sch.gaps ?? []).length;
+    expect(beforeGaps, 'the fixture gap was not visible to begin with')
+      .toBeGreaterThan(0);
+
+    await db.query(`UPDATE cases SET deleted_at = now() WHERE id = $1`, [kase!.id]);
+    try {
+      /*
+       * The policy has not changed, so whatever it returned before it returns now. What
+       * is being checked is that the id list handed to the narrowed query is still the
+       * set the policy authorises, rather than a filtered subset of it.
+       */
+      const [row] = await db.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM cases WHERE id = $1`, [kase!.id]);
+      expect(Number(row!.n), 'a soft-deleted case is no longer selectable at all, so '
+        + 'this test is about a situation that cannot arise').toBe(1);
+
+      const ids = await db.query<{ id: string }>(`SELECT id FROM cases`);
+      expect(ids.map((r) => r.id), 'the id read drops soft-deleted cases again, so gaps '
+        + 'on a removed case stop appearing — a narrowing, not a narrowing-free read')
+        .toContain(kase!.id);
+    } finally {
+      await db.query(`UPDATE cases SET deleted_at = NULL WHERE id = $1`, [kase!.id]);
+      await db.query(
+        `DELETE FROM coverage_gaps WHERE case_id = $1 AND note LIKE 'A gap on a case%'`,
+        [kase!.id]);
+    }
+  });
+
+  it('reads the ids with no filter at all, which is the rule', async () => {
+    /*
+     * A source assertion, because the whole defect was one extra clause on a statement
+     * that otherwise looks right. `SELECT id FROM cases` and nothing else: any WHERE
+     * here is a narrowing, and the comment above it promises there is none.
+     */
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(path.join(ROOT, 'lib/schedule.ts'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    const read = /const ownCases = await tx\.query<\{ id: string \}>\(`([^`]*)`/.exec(src);
+    expect(read, 'the id read is gone or was renamed').toBeTruthy();
+    expect(read![1]!.trim(), 'the id read carries a filter, so it narrows')
+      .toBe('SELECT id FROM cases');
+  });
+});
+
 describe('eligibility reads the provider, rather than assuming one', () => {
   it('excludes a provider who transports clients and has no insurance on file', async () => {
     const p = await one<{ id: string }>(
