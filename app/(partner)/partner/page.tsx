@@ -7,6 +7,7 @@ import { CARE_LABEL, AREA_LABEL } from '@/lib/opportunities';
 import { Prose, Section, Stack } from '@/components/layout';
 import { Claim } from '@/components/Claim';
 import { sheetBlockers } from '@/lib/claimSheet';
+import { reachUs } from '@/lib/reachUs';
 
 export const dynamic = 'force-dynamic';
 
@@ -161,7 +162,7 @@ export default async function PartnerView() {
           <p>
             {OPERATOR_NAME
               ? <>If you want to talk any of this through, {OPERATOR_NAME} is the person to ask.</>
-              : <>If you want to talk any of this through, call us.</>}
+              : <>If you want to talk any of this through, {reachUs()}.</>}
             {line ? <> The direct line is {line}.</> : null}
           </p>
         </Prose>

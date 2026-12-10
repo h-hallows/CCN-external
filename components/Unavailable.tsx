@@ -1,5 +1,6 @@
 import { contactLine, contactResolved, usingPlaceholderName } from '@/lib/brand';
 import { Main } from '@/components/layout';
+import { reachUs } from '@/lib/reachUs';
 
 /**
  * What a signed-in surface shows when the database is unreachable.
@@ -35,7 +36,7 @@ export function Unavailable({ what }: { what: string }) {
       <p style={{ color: 'var(--ink-2)' }}>
         {phone
           ? <>If this is urgent, call us on {phone} — someone will pick up.</>
-          : <>If this is urgent, please call us — someone will pick up.</>}
+          : <>If this is urgent, please {reachUs()} — someone will come back to you.</>}
       </p>
       {usingPlaceholderName() ? (
         <p data-prelaunch-cause="true" style={{

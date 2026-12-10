@@ -10,6 +10,7 @@ import { OpportunityAnswer } from '@/components/OpportunityAnswer';
 import { BLOCK_LABEL } from '@/lib/pro';
 import { Prose, Section, Stack } from '@/components/layout';
 import { ProviderRecordMissing } from '@/components/ProviderRecordMissing';
+import { reachUs } from '@/lib/reachUs';
 
 /** 'Mon:AM' as a sentence, so an opportunity reads rather than decodes. */
 function pattern(slots: string[]): string {
@@ -107,7 +108,7 @@ export default async function ProHome() {
           <Prose>
             <p style={{ color: 'var(--ink-2)' }}>
               Take as long as you need. If you would rather talk it through before
-              answering, call us and we will go through it.
+              answering, {reachUs()} and we will go through it.
             </p>
           </Prose>
 
@@ -157,7 +158,7 @@ export default async function ProHome() {
                     color: 'var(--ink-2)',
                   }}>
                     You answered this on <span className="nums">{o.answeredOn}</span>.
-                    We will take it from here — if you have changed your mind, call us.
+                    We will take it from here — if you have changed your mind, {reachUs()}.
                   </p>
                 ) : (
                   <OpportunityAnswer referralId={o.referralId} />

@@ -25,6 +25,19 @@ export default async function Documents() {
     filedDocuments(session),
   ]);
 
+  /*
+    * `filed.length === 0` DROPPED, and this is the whole fix.
+    *
+    * The `h1` for this page lives inside `cases.map`, so a family with a shared file
+    * and no case yet skipped this branch, rendered no case, and got a page whose only
+    * heading was an `h2`: "Files we have shared with you", with no `h1` above it. That
+    * is the same inverted-heading failure `portal/page.tsx` documents as fixed for the
+    * short list, and `tests/portalAccessibility.test.ts` could not see it because its
+    * fixture always seeds a disclosure.
+    *
+    * The empty copy below is wrong for that family, so the branch is now only for the
+    * genuinely empty page, and the heading is rendered unconditionally beneath it.
+    */
   if (cases.length === 0 && filed.length === 0) {
     return (
       <Section title="Your documents" as="h1">
@@ -41,6 +54,9 @@ export default async function Documents() {
 
   return (
     <Stack gap="lg">
+      {/* The page's h1, here rather than inside the map, so that a family with a file
+          and no case still has one. */}
+      {cases.length === 0 ? <h1 style={{ fontSize: 'var(--step-2)' }}>Your documents</h1> : null}
       {cases.map((c) => (
         <Section
           key={c.caseId}

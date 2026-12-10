@@ -6,6 +6,7 @@
  * thank you!" for yes and a terse "noted" for no is a performance record written in
  * tone, and providers read tone.
  */
+import { reachUs } from '@/lib/reachUs';
 export type RespondState =
   | { state: 'idle' }
   | { state: 'answered'; message: string }
@@ -32,9 +33,9 @@ export const NOT_THIS_ONE =
   'Thank you. We have taken this one off your list and we will keep you in mind for the next.';
 
 export const ALREADY_ANSWERED =
-  'You have already answered this one. If you have changed your mind, call us.';
+  `You have already answered this one. If you have changed your mind, ${reachUs()}.`;
 
 export const RESPOND_FAILED =
-  'We could not record that just now. Try again in a moment, or call us.';
+  `We could not record that just now. Try again in a moment, or ${reachUs()}.`;
 
 export const NOT_FOUND = 'That is not on your list any more.';

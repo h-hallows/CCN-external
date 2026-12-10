@@ -5,6 +5,7 @@ import {
 } from '@/lib/partnerAvailability';
 import { Claim } from '@/components/Claim';
 import { Prose, Section, Stack } from '@/components/layout';
+import { weWillAnswer } from '@/lib/reachUs';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,7 @@ export default async function PartnerAvailability() {
               * a case rather than afterwards.
               */}
             <p style={{ marginTop: '1.5rem' }}>
-              Nothing to show here at the moment. Call us before you send anybody and
+              Nothing to show here at the moment. {weWillAnswer()} before you send anybody and
               ask &mdash; the answer will be a straight one.
             </p>
           </Prose>

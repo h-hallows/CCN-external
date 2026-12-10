@@ -6,6 +6,7 @@
  * and anyone can reach these.
  */
 import type { ZodError } from 'zod';
+import { reachUs, weWillTakeItByHand } from '@/lib/reachUs';
 
 /**
  * How much body an unauthenticated stranger may send to these three routes.
@@ -258,7 +259,7 @@ export function rejected(error: ZodError): Response {
      */
     console.warn('[intake] refused against the whole form:', formErrors.join('; '));
     body.message = 'We could not accept that form, and it is our end at fault rather '
-      + 'than anything you typed. Please call us and we will take the details directly.';
+      + `than anything you typed. ${weWillTakeItByHand()}`;
   }
 
   return Response.json(body, { status: 400 });
@@ -268,7 +269,7 @@ export function limited(): Response {
   return Response.json(
     {
       ok: false,
-      message: 'Too many submissions from here just now. Please call us instead.',
+      message: `Too many submissions from here just now. Please ${reachUs()} instead.`,
     },
     { status: 429 },
   );
@@ -286,7 +287,7 @@ export function rejectedBody(): Response {
   return Response.json(
     {
       ok: false,
-      message: 'We could not read that form. Please try again, or call us and we will '
+      message: `We could not read that form. Please try again, or ${reachUs()} and we will `
         + 'take the details directly.',
     },
     { status: 400 },
@@ -306,7 +307,7 @@ export function tooLarge(): Response {
     {
       ok: false,
       message: 'That form is larger than we can accept. If you pasted a long note, '
-        + 'please shorten it or call us and we will take the details directly.',
+        + `please shorten it or ${reachUs()} and we will take the details directly.`,
     },
     { status: 413 },
   );
@@ -314,7 +315,7 @@ export function tooLarge(): Response {
 
 export function failed(): Response {
   return Response.json(
-    { ok: false, message: 'We could not record that just now. Please call us.' },
+    { ok: false, message: `We could not record that just now. Please ${reachUs()}.` },
     { status: 503 },
   );
 }

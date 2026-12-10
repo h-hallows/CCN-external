@@ -16,6 +16,7 @@
 import { cloneElement, isValidElement, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { fieldStyle } from '@/components/SaveForm';
+import { reachUs } from '@/lib/reachUs';
 
 export type FieldErrors = Record<string, string[] | undefined>;
 
@@ -81,7 +82,7 @@ export async function postIntake(
              * what takes focus.
              */
             ? 'Some of that needs another look — the list is at the top of the form.'
-            : 'We could not take that just now. Please call us instead — it is quicker anyway.'),
+            : `We could not take that just now. Please ${reachUs()} instead.`),
       };
     }
     return {
@@ -93,7 +94,7 @@ export async function postIntake(
     return {
       state: 'error',
       fieldErrors: {},
-      message: 'We could not take that just now. Please call us instead.',
+      message: `We could not take that just now. Please ${reachUs()} instead.`,
     };
   }
 }

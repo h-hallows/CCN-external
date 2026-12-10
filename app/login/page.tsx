@@ -12,13 +12,14 @@ import { Unavailable } from '@/components/Unavailable';
 import { Main } from '@/components/layout';
 import { PortalContact } from '@/components/PortalContact';
 import { contactResolved } from '@/lib/brand';
+import { reachUs, weWillLetYouIn } from '@/lib/reachUs';
 
 export const metadata: Metadata = { title: 'Sign in', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 export default async function Login({
   searchParams,
-}: { searchParams: Promise<{ sent?: string; error?: string }> }) {
+}: { searchParams: Promise<{ sent?: string; error?: string; 'signed-out'?: string }> }) {
   const available = await databaseAvailable();
   if (!available.ok) return <Unavailable what="Signing in" />;
 
@@ -178,8 +179,8 @@ export default async function Login({
 
       {params.error === 'mail' ? (
         <p style={{ color: 'var(--crit)', fontSize: 'var(--step--1)' }}>
-          Signing in is unavailable just now. Please call us and we will let you in by
-          hand. Nothing is wrong with your account.
+          Signing in is unavailable just now. {weWillLetYouIn()} Nothing is wrong with
+          your account.
         </p>
       ) : null}
 
@@ -192,8 +193,8 @@ export default async function Login({
         */}
       {params.error === 'origin' ? (
         <p style={{ color: 'var(--crit)', fontSize: 'var(--step--1)' }}>
-          Signing in is unavailable just now. Please call us and we will let you in by
-          hand. Nothing is wrong with your account, and no link has been sent.
+          Signing in is unavailable just now. {weWillLetYouIn()} Nothing is wrong with
+          your account, and no link has been sent.
         </p>
       ) : null}
 
@@ -212,7 +213,23 @@ export default async function Login({
       {params.error === 'too-many' ? (
         <p style={{ color: 'var(--crit)', fontSize: 'var(--step--1)' }}>
           Too many attempts from here just now. Wait a few minutes and open your link
-          again — it still works. Or call us and we will let you in by hand.
+          again — it still works. Or {reachUs()} and we will let you in by hand.
+        </p>
+      ) : null}
+
+      {/*
+        * `signOut` has always redirected here with `?signed-out=1` and this page has
+        * never read it. Somebody on a shared computer pressed Sign out and was shown a
+        * plain sign-in form with nothing saying their session had ended — which is the
+        * one case the control exists for.
+        */}
+      {params['signed-out'] ? (
+        <p style={{
+          border: '1px solid var(--line)', padding: '.85rem 1rem',
+          fontSize: 'var(--step--1)', color: 'var(--ink-2)',
+        }}>
+          You are signed out. Your link has been used up, so opening this browser again
+          will not get back in without a new one.
         </p>
       ) : null}
 

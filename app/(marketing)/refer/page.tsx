@@ -6,6 +6,7 @@ import { getPortalSession } from '@/lib/session';
 import { partnerIdentity } from '@/lib/partner';
 import { Prose, Section, Stack } from '@/components/layout';
 import { Claim } from '@/components/Claim';
+import { fasterThanThisForm } from '@/lib/reachUs';
 
 /*
  * Request-dependent again, and this time it genuinely is.
@@ -61,7 +62,7 @@ export default async function Refer() {
         <Prose>
           <p className="lede">
             One form, no account, and a call back from a named person. If it is
-            urgent, the phone is faster and we would rather you used it.
+            urgent, {fasterThanThisForm()}
           </p>
           <p>
             We will call the family, not you, and then come back to you with who we

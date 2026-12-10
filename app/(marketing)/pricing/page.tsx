@@ -6,6 +6,7 @@ import {
 } from '@/lib/rates';
 import { EMBARGO_DAYS, feeCommitments, type FeeCommitment } from '@/lib/feeSchedule';
 import { Claim } from '@/components/Claim';
+import { weWillAnswer } from '@/lib/reachUs';
 
 export const metadata: Metadata = publicMetadata({
   title: 'Rates and fees',
@@ -151,9 +152,9 @@ export default async function Pricing() {
               */}
             <p>
               {unavailable
-                ? 'We cannot reach our own rate records just now. Call us and we will '
+                ? `We cannot reach our own rate records just now. ${weWillAnswer()} and we will `
                   + 'tell you what we are seeing this week.'
-                : 'No ranges are posted at the moment. Call us and we will tell you what '
+                : `No ranges are posted at the moment. ${weWillAnswer()} and we will tell you what `
                   + 'we are seeing this week — the numbers here come from our own roster '
                   + 'and we would rather show you none than show you stale ones.'}
             </p>

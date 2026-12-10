@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getPortalSession } from '@/lib/session';
 import { asPortalUser } from '@/lib/portalDb';
 import { databaseAvailable } from '@/lib/availability';
+import { reachUs } from '@/lib/reachUs';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +38,7 @@ export async function GET(
    */
   if (!(await databaseAvailable()).ok) {
     return NextResponse.json(
-      { error: 'Temporarily unavailable. Please call us and we will send it to you.' },
+      { error: `Temporarily unavailable. Please ${reachUs()} and we will send it to you.` },
       { status: 503, headers: { 'cache-control': 'no-store' } },
     );
   }

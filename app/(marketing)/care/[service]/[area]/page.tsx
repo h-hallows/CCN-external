@@ -8,6 +8,7 @@ import {
   CREDENTIAL_LABEL, CREDENTIAL_ORDER, currentRateRanges, formatRange,
 } from '@/lib/rates';
 import { Prose, Section, Stack } from '@/components/layout';
+import { weWillAnswer } from '@/lib/reachUs';
 
 /**
  * A service × area page. Web build spec § 5, W10.
@@ -97,8 +98,8 @@ export default async function CrossedPage(
           <Prose>
             {ordered.length === 0 ? (
               <p>
-                Call us for current ranges. We would rather say that than publish a
-                figure that has drifted.
+                {weWillAnswer()} for current ranges. We would rather say that than
+                publish a figure that has drifted.
               </p>
             ) : (
               <>
