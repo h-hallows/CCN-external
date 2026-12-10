@@ -45,8 +45,31 @@ export async function GET(): Promise<Response> {
    */
   const blockers = sheetBlockers();
   if (blockers.length > 0) {
+    /*
+     * THE REFUSAL IS RIGHT AND WHAT REACHED THE READER WAS NOT.
+     *
+     * `sheetBlockers()` returns sentences written for whoever configures the
+     * deployment — they name `NEXT_PUBLIC_LEGAL_NAME` and say the trading name is
+     * blocked on counsel. This route returned them as JSON to a geriatric care manager
+     * who had clicked the primary button on their own home page, so the one reader whose
+     * entire decision is whether to put their professional standing behind this registry
+     * was shown its environment variables and told its name was with lawyers.
+     *
+     * `app/login/page.tsx` reasons the same thing out for the console: a non-operator is
+     * never shown a variable name. The same rule applies here and was not being kept.
+     *
+     * So the reasons go to the server log, where the person who can act on them reads
+     * them, and the response says the one thing a peer can act on: it is not ready, and
+     * ask. A 503 and no body, rather than a prose page, because the browser is following
+     * a `download` link and a care manager pressing a download button should get a
+     * failure their browser reports, not an HTML file in their downloads folder.
+     */
+    console.error('[partner/sheet] refused', { blockers });
     return NextResponse.json(
-      { error: 'This sheet is not available yet.', blockers },
+      {
+        error: 'The one-page sheet is not ready yet. Ask us for it and we will send '
+          + 'you what we have.',
+      },
       { status: 503, headers: { 'cache-control': 'no-store' } },
     );
   }

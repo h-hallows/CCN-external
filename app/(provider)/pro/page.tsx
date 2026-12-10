@@ -9,6 +9,7 @@ import {
 import { OpportunityAnswer } from '@/components/OpportunityAnswer';
 import { BLOCK_LABEL } from '@/lib/pro';
 import { Prose, Section, Stack } from '@/components/layout';
+import { ProviderRecordMissing } from '@/components/ProviderRecordMissing';
 
 /** 'Mon:AM' as a sentence, so an opportunity reads rather than decodes. */
 function pattern(slots: string[]): string {
@@ -30,7 +31,8 @@ export default async function ProHome() {
   const session = await getPortalSession();
   if (!session) redirect('/login');
   const me = await providerSelf(session);
-  if (!me) redirect('/login');
+  // Not 'signed out' — see ProviderRecordMissing for why this is a page.
+  if (!me) return <ProviderRecordMissing />;
   /*
    * TOGETHER, AND THE COMMENT THAT SAID OTHERWISE WAS WRONG.
    *

@@ -4,6 +4,7 @@ import { RESTRICTIONS_MAX, providerSelf } from '@/lib/pro';
 import { SaveForm, fieldStyle } from '@/components/SaveForm';
 import { updateLimits } from '../actions';
 import { Labelled, Prose, Section, Stack } from '@/components/layout';
+import { ProviderRecordMissing } from '@/components/ProviderRecordMissing';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,8 @@ export default async function ProLimits() {
   const session = await getPortalSession();
   if (!session) redirect('/login');
   const me = await providerSelf(session);
-  if (!me) redirect('/login');
+  // Not 'signed out' — see ProviderRecordMissing for why this is a page.
+  if (!me) return <ProviderRecordMissing />;
 
   return (
     <Stack gap="lg">

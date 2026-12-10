@@ -153,7 +153,13 @@ export function Field({
 }: {
   id: string;
   label: string;
-  hint?: string;
+  /*
+   * `ReactNode`, not `string`. A hint may need to render a registered claim — the
+   * licence field on the provider application says `screening.board-verified`, which
+   * must come from the register rather than be retyped, so the sentence goes dark the
+   * month the inspections stop. It is still read out by `aria-describedby` either way.
+   */
+  hint?: React.ReactNode;
   errors?: string[] | undefined;
   children: React.ReactNode;
 }) {

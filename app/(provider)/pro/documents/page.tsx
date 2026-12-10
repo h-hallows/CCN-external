@@ -7,6 +7,7 @@ import { feeSchedulesFor, hasFeeSchedule } from '@/lib/feeSchedule';
 import { filedDocuments, filedLabel } from '@/lib/documents';
 import { NO_FEE_TO_YOU } from '@/lib/proState';
 import { Prose, Section, Stack } from '@/components/layout';
+import { ProviderRecordMissing } from '@/components/ProviderRecordMissing';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,8 @@ export default async function ProDocuments() {
   const session = await getPortalSession();
   if (!session) redirect('/login');
   const me = await providerSelf(session);
-  if (!me) redirect('/login');
+  // Not 'signed out' — see ProviderRecordMissing for why this is a page.
+  if (!me) return <ProviderRecordMissing />;
 
   // Independent reads; they were serial.
   const [schedules, shared] = await Promise.all([

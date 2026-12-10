@@ -4,6 +4,7 @@ import { providerSelf } from '@/lib/pro';
 import { EMBARGO_DAYS, feeSchedulesFor, hasFeeSchedule } from '@/lib/feeSchedule';
 import { NO_FEE_TO_YOU } from '@/lib/proState';
 import { Prose, Scroller, Section, Stack } from '@/components/layout';
+import { ProviderRecordMissing } from '@/components/ProviderRecordMissing';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,8 @@ export default async function ProFeeSchedule() {
   const session = await getPortalSession();
   if (!session) redirect('/login');
   const me = await providerSelf(session);
-  if (!me) redirect('/login');
+  // Not 'signed out' — see ProviderRecordMissing for why this is a page.
+  if (!me) return <ProviderRecordMissing />;
 
   // § 1812.527 sits in Chapter 7, which governs nurses' registries. A CNA, HCA or
   // companion has no posted schedule, and an empty table would imply one is missing.

@@ -5,6 +5,7 @@ import { credentialStanding } from '@/lib/pro';
 import { SaveForm, fieldStyle } from '@/components/SaveForm';
 import { handInCredential } from '../actions';
 import { Prose, Scroller, Section, Stack } from '@/components/layout';
+import { ProviderRecordMissing } from '@/components/ProviderRecordMissing';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,8 @@ export default async function ProCredentials() {
   const session = await getPortalSession();
   if (!session) redirect('/login');
   const standing = await credentialStanding(session);
-  if (!standing) redirect('/login');
+  // Not 'signed out' — see ProviderRecordMissing for why this is a page.
+  if (!standing) return <ProviderRecordMissing />;
 
   const required = standing.credentials.filter((c) => c.required);
   const other = standing.credentials.filter((c) => !c.required);

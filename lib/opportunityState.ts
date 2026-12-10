@@ -13,8 +13,20 @@ export type RespondState =
 
 export const RESPOND_IDLE: RespondState = { state: 'idle' };
 
+/*
+ * THIS SAID "WE HAVE TOLD THE HOUSEHOLD" AND NOTHING TOLD THE HOUSEHOLD.
+ *
+ * `respondToOpportunity` writes one timeline note on the case and nothing else — by
+ * design, so that a decline can never be counted against a provider, which is right.
+ * But it also means no household screen changes and, unlike `lib/request.ts`, no
+ * operator is notified: the only trace is a note somebody has to open the case to see.
+ *
+ * It was the one sentence on any of the four surfaces that asserted an event the code
+ * does not perform. What is true is that the answer is recorded and a person acts on it,
+ * so that is what it says now.
+ */
 export const INTERESTED =
-  'Thank you. We have told the household you are interested and we will call you to arrange it.';
+  'Thank you. Your answer is on the case and somebody will call you to arrange it.';
 
 export const NOT_THIS_ONE =
   'Thank you. We have taken this one off your list and we will keep you in mind for the next.';

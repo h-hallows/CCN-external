@@ -6,6 +6,7 @@ import { SaveForm, fieldStyle } from '@/components/SaveForm';
 import { updateRate } from '../actions';
 import { Labelled, Prose, Section, Stack } from '@/components/layout';
 import { Claim } from '@/components/Claim';
+import { ProviderRecordMissing } from '@/components/ProviderRecordMissing';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,8 @@ export default async function ProRate() {
   const session = await getPortalSession();
   if (!session) redirect('/login');
   const me = await providerSelf(session);
-  if (!me) redirect('/login');
+  // Not 'signed out' — see ProviderRecordMissing for why this is a page.
+  if (!me) return <ProviderRecordMissing />;
 
   return (
     <Stack gap="lg">

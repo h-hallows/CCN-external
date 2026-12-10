@@ -6,6 +6,7 @@ import { contactLine, contactResolved, OPERATOR_NAME } from '@/lib/brand';
 import { CARE_LABEL, AREA_LABEL } from '@/lib/opportunities';
 import { Prose, Section, Stack } from '@/components/layout';
 import { Claim } from '@/components/Claim';
+import { sheetBlockers } from '@/lib/claimSheet';
 
 export const dynamic = 'force-dynamic';
 
@@ -120,9 +121,23 @@ export default async function PartnerView() {
           </p>
         </Prose>
         <p style={{ marginTop: '1.1rem' }}>
-          <a href="/partner/sheet" className="btn btn-primary" download>
+          {/* Said before it is pressed, not after. The primary action on this surface led to
+            a 503, every time, for every care manager — `sheetBlockers()` fires while the
+            registry's name is a stand-in and while there is no contact line, and both
+            are true today. A button that cannot work should look like one. */}
+          {sheetBlockers().length > 0 ? (
+            <span
+              className="btn"
+              aria-disabled="true"
+              style={{ opacity: .6, cursor: 'not-allowed' }}
+            >
+              The one-page sheet is not ready yet
+            </span>
+          ) : (
+            <a href="/partner/sheet" className="btn btn-primary" download>
             Download the one-page sheet (PDF)
           </a>
+          )}
         </p>
       </Section>
 

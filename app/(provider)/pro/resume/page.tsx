@@ -5,6 +5,7 @@ import { getPortalSession } from '@/lib/session';
 import { BLOCK_LABEL, providerSelf } from '@/lib/pro';
 import { AREA_LABEL } from '@/lib/opportunities';
 import { Wrap } from '@/components/layout';
+import { ProviderRecordMissing } from '@/components/ProviderRecordMissing';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,7 +58,8 @@ export default async function ProResume() {
   const session = await getPortalSession();
   if (!session) redirect('/login');
   const me = await providerSelf(session);
-  if (!me) redirect('/login');
+  // Not 'signed out' — see ProviderRecordMissing for why this is a page.
+  if (!me) return <ProviderRecordMissing />;
 
   const openBlocks = (() => {
     const byBlock = new Map<string, string[]>();

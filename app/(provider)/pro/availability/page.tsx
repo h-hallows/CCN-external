@@ -4,6 +4,7 @@ import { BLOCKS, BLOCK_LABEL, DAYS, providerSelf } from '@/lib/pro';
 import { SaveForm } from '@/components/SaveForm';
 import { updateAvailability } from '../actions';
 import { Prose, Scroller, Section, Stack } from '@/components/layout';
+import { ProviderRecordMissing } from '@/components/ProviderRecordMissing';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,8 @@ export default async function ProAvailability() {
   const session = await getPortalSession();
   if (!session) redirect('/login');
   const me = await providerSelf(session);
-  if (!me) redirect('/login');
+  // Not 'signed out' — see ProviderRecordMissing for why this is a page.
+  if (!me) return <ProviderRecordMissing />;
 
   const open = new Set(me.availability);
 

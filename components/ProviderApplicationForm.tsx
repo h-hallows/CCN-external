@@ -30,6 +30,7 @@ import {
 import {
   AREA_OPTIONS, LANGUAGE_OPTIONS, PROVIDER_TYPE_OPTIONS, SPECIALTY_OPTIONS,
 } from '@/lib/vocabulary';
+import { Claim } from '@/components/Claim';
 
 const LICENSED = ['RN', 'LVN'];
 
@@ -178,16 +179,20 @@ export function ProviderApplicationForm() {
           * reason is in the hint either way.
           */}
         <div style={{ marginTop: '1rem' }}>
+          {/* The second sentence of each hint branch was `screening.board-verified`,
+              retyped — twice, once per branch. From the register now, so it goes dark
+              the month the inspections stop rather than the month somebody notices. */}
           <Field
             id="licenseNumber" label="Your licence number"
-            hint={needsLicence
-              ? 'Required, because you have told us you are licensed. We check it '
-                + 'against the Board of Registered Nursing or the BVNPT, and we look at '
-                + 'the licence itself before you are referred to anyone.'
-              : 'Required if you are a registered nurse or a licensed vocational '
-                + 'nurse, and not asked of anyone else. We check it against the Board '
-                + 'of Registered Nursing or the BVNPT, and we look at the licence '
-                + 'itself before you are referred to anyone.'}
+            hint={(
+              <>
+                {needsLicence
+                  ? 'Required, because you have told us you are licensed. '
+                  : 'Required if you are a registered nurse or a licensed vocational '
+                    + 'nurse, and not asked of anyone else. '}
+                <Claim id="screening.board-verified" />
+              </>
+            )}
             errors={errors.licenseNumber}
           >
             <input

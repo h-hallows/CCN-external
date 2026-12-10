@@ -60,7 +60,7 @@ describe('the lint opts in to R21', () => {
      * turns only. The ceiling is now the committed value, so lowering the script is a
      * two-line change and raising it is a visible one.
      */
-    expect(max).toBeLessThanOrEqual(139);
+    expect(max).toBeLessThanOrEqual(136);
   });
 
   it('runs the lint before the typecheck and the tests', () => {
