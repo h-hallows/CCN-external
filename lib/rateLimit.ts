@@ -81,7 +81,12 @@ export async function rateLimit(
     // Opportunistic pruning, roughly one request in fifty. A cron for this would be a
     // moving part to maintain for a table nothing reads beyond its own window.
     if (Math.random() < 0.02) {
-      await query(`DELETE FROM rate_limit_hits WHERE at < now() - interval '1 day'`);
+      /*
+       * Through `prune_rate_limit_hits` (core 0067) so this app needs no DELETE grant.
+       * The retention is decided in the function rather than passed in: a caller that
+       * could name the interval could empty the table.
+       */
+      await query(`SELECT prune_rate_limit_hits()`);
     }
     return false;
   } catch (err) {

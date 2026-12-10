@@ -41,6 +41,11 @@ vi.mock('next/headers', () => ({
 }));
 
 const SESSION_SRC = code(path.join(ROOT, 'lib/session.ts'));
+/** Core's migration, so the scoping assertions read the statement rather than a memory. */
+const CORE_SQL = readFileSync(path.join(
+  ROOT, 'node_modules/@h-hallows/core/migrations',
+  '0067_the_public_platform_can_drop_its_privileges.sql',
+), 'utf8');
 
 let db: DbHandle;
 
@@ -367,14 +372,46 @@ describe('nothing in the portal reaches the database except through portalDb', (
    * sign-out — and silently, since the refusal surfaces as a redirect that leaves the
    * cookie's row in place.
    */
-  it('the session writes stay off the reduced role, which cannot DELETE', () => {
-    expect(SESSION_SRC).toMatch(/DELETE FROM sessions/);
+  it('the session writes need no DELETE privilege at all', () => {
+    /*
+     * THE RULE IS THE SAME AND THE ANSWER CHANGED. This used to assert that
+     * `lib/session.ts` contained `DELETE FROM sessions` and did NOT route through
+     * `asPortalUser` — because `ccn_app` has no DELETE anywhere, so a session write on
+     * the reduced role would fail and a signed-out cookie would stay live for its full
+     * fourteen days.
+     *
+     * Core 0067 answered it differently: the statements moved behind SECURITY DEFINER
+     * functions granted to `ccn_app`, so the role needs EXECUTE rather than DELETE. I16
+     * says the role the unauthenticated front door runs as can delete nothing anywhere,
+     * and that stays literally true — which is the property that lets CCN-external stop
+     * connecting as the schema owner.
+     *
+     * So: no raw DELETE in this file, and both writes through the granted functions.
+     */
     expect(
       SESSION_SRC,
-      'lib/session.ts now routes a session write through asPortalUser. ccn_app has no '
-      + 'DELETE privilege, so endSession would fail and a signed-out cookie would stay '
-      + 'live for its full fourteen days. The grant belongs in a core migration.',
-    ).not.toContain('asPortalUser');
+      'a raw DELETE is back in lib/session.ts. ccn_app has no DELETE privilege, so this '
+      + 'fails the moment the app stops connecting as the schema owner — and a '
+      + 'signed-out cookie would stay live for fourteen days.',
+    ).not.toMatch(/DELETE\s+FROM/i);
+
+    expect(SESSION_SRC, 'sign-in no longer replaces prior sessions')
+      .toMatch(/replace_portal_sessions\(/);
+    expect(SESSION_SRC, 'signing out no longer ends the session server-side')
+      .toMatch(/end_portal_session\(/);
+  });
+
+  it('and neither write can reach a console session', () => {
+    /*
+     * The scoping is the part worth asserting rather than trusting. Both functions
+     * filter `audience = 'portal'`, so a compromised connection on the public platform
+     * cannot sign the operator out of the tool they would use to notice. Read from the
+     * catalogue, because the file is what was written and the catalogue is what runs.
+     */
+    expect(CORE_SQL, 'replace_portal_sessions is no longer portal-scoped')
+      .toMatch(/replace_portal_sessions[\s\S]*?audience = 'portal'/);
+    expect(CORE_SQL, 'end_portal_session is no longer portal-scoped')
+      .toMatch(/end_portal_session[\s\S]*?audience = 'portal'/);
   });
 });
 

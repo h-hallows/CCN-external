@@ -199,7 +199,23 @@ export const getPortalSession = cache(async (): Promise<PortalSession | null> =>
 export async function startSession(userId: string): Promise<void> {
   const token = newToken();
   const { query } = await getDb();
-  await query(`DELETE FROM sessions WHERE user_id = $1`, [userId]);
+  /*
+   * THROUGH A FUNCTION, SO THIS APP NEEDS NO DELETE GRANT.
+   *
+   * `ccn_app` has DELETE on nothing, deliberately — I16 and core 0003:359 — and that is
+   * worth keeping literally true for the role the unauthenticated front door runs as.
+   * `scripts/sql/app-role.sql` in the console repo names this statement as the reason
+   * CCN-external cannot yet connect as `ccn_app` and has to connect as the schema owner
+   * instead, which on the deployed database holds `rolbypassrls`. So row-level security
+   * on all four portals rests on `asPortalUser` dropping privilege inside the process.
+   *
+   * `replace_portal_sessions` (core 0067) is SECURITY DEFINER, scoped to
+   * `audience = 'portal'`, and granted to `ccn_app` alone. The scoping is a real
+   * constraint rather than a flourish: the public platform has no business ending a
+   * CONSOLE session, so a compromised connection here cannot sign the operator out of
+   * the tool they would use to notice.
+   */
+  await query(`SELECT replace_portal_sessions($1::uuid)`, [userId]);
   /*
    * `audience` is named rather than left to the trigger that would derive it.
    *
@@ -231,7 +247,12 @@ export async function endSession(): Promise<void> {
   const token = jar.get(PORTAL_COOKIE)?.value;
   if (token) {
     const { query } = await getDb();
-    await query(`DELETE FROM sessions WHERE token_hash = $1`, [hashToken(token)]);
+    /*
+     * Takes the token hash rather than a user id, which is the better authorisation:
+     * possession of the token is what entitles somebody to end the session it names, and
+     * a caller holding one hash can end exactly one session.
+     */
+    await query(`SELECT end_portal_session($1)`, [hashToken(token)]);
   }
   jar.delete(PORTAL_COOKIE);
 }
