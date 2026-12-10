@@ -87,7 +87,7 @@ export function RequestProvider({
 
       <label
         htmlFor="request-note"
-        className="label"
+        className="field-label"
         style={{ display: 'block', marginBottom: '.4rem' }}
       >
         Anything you would like us to pass on (optional)

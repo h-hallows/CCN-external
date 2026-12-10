@@ -741,6 +741,39 @@ describe('every colour this site sets text in is legible on what it sits on', ()
 
   const BACKGROUNDS = ['--paper', '--surface', '--surface-2'];
   /** Everything the stylesheet or a component ever sets `color` to. */
+  /*
+   * A FIELD LABEL IS A QUESTION, NOT A KICKER.
+   *
+   * One class used to do both jobs. `.label` is tracked small caps, which is right over
+   * a headline and wrong on a form: all caps destroys word shape, which measurably slows
+   * reading, and this readership skews old. The enquiry form — the door the business
+   * runs on — printed "YOUR NAME" and "HOW IT IS LIKELY TO BE PAID FOR" at 13px.
+   *
+   * So the rule, rather than the instance: no `<label>` element carries the uppercase
+   * class. `.field-label` exists for them and is set in `--ink-2`, which the sweep below
+   * already measures.
+   */
+  it('asks for things in sentence case, not in capitals', () => {
+    const offenders: string[] = [];
+    for (const [route, html] of documents) {
+      for (const el of elements(html)) {
+        if (el.tag !== 'label') continue;
+        // Whole class tokens, split on whitespace. `\blabel\b` matches inside
+        // `field-label`, because a hyphen is a word boundary — which is how the first
+        // version of this assertion reported thirty-one false positives.
+        const classes = (el.attrs.class ?? '').split(/\s+/).filter(Boolean);
+        if (classes.includes('label') || classes.includes('eyebrow')) {
+          offenders.push(`${route}: <label class="${el.attrs.class}">`);
+        }
+      }
+    }
+    expect(
+      offenders,
+      'a form label is set in the kicker class, so it renders in tracked capitals. '
+      + 'Use .field-label — it is sentence case and a darker ink.',
+    ).toEqual([]);
+  });
+
   const TEXT = ['--ink', '--ink-2', '--ink-3', '--accent', '--accent-2', '--crit', '--ok', '--warn'];
 
   const themes: [string, string[]][] = [

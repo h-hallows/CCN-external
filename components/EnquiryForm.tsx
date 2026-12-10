@@ -295,13 +295,13 @@ export function EnquiryForm({ careType, area }: { careType?: string; area?: stri
         </div>
         <div style={{ marginTop: '1rem' }}>
           <Field
-            id="paymentMethod" label="How it is likely to be paid for"
+            id="paymentMethod" label="How it is likely to be paid for (optional)"
             hint="Only so we know whether a policy is involved. It changes nothing about
-              who we would put forward."
+              who we would put forward, and you can leave it if you do not know yet."
             errors={errors.paymentMethod}
           >
             <select
-              id="paymentMethod" name="paymentMethod" required defaultValue=""
+              id="paymentMethod" name="paymentMethod" defaultValue=""
               style={inputStyle(errors.paymentMethod)}
             >
               <option value="" disabled>Choose one</option>

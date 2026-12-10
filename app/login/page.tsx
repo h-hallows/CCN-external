@@ -227,7 +227,7 @@ export default async function Login({
       ) : null}
 
       <form action={sendLink} style={{ marginTop: '1.5rem' }}>
-        <label className="label" htmlFor="email">Your email</label>
+        <label className="field-label" htmlFor="email">Your email</label>
         <input id="email" name="email" type="email" required autoComplete="email"
           style={{
             display: 'block', width: '100%', marginTop: '.35rem', padding: '.6rem .7rem',

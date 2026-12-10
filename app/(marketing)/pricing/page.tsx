@@ -69,14 +69,38 @@ const RATE_TABLE_CAPTION =
  * variable name is a deployment fact and now lives on `/api/health`, which exists to
  * report deployment facts and is already explicit that it names variables.
  */
+/*
+ * ADDRESSED TO THE BUYER, NOT TO THE OPERATOR.
+ *
+ * The DECISION to mark rather than invent is right and the comment above defends it.
+ * The TREATMENT was wrong: tracked red capitals, on the one page somebody opens to find
+ * out what this costs, reading "NOT PUBLISHED YET: THE PERCENTAGE OF THE COST OF THE
+ * ENGAGEMENT CHARGED TO THE HOUSEHOLD... SUPPLIED BY THE OPERATOR, FROM THE SCHEDULE
+ * POSTED IN THE CONSOLE."
+ *
+ * That is internal vocabulary leaking onto a public page, in the colour this site uses
+ * for errors. Price anxiety is the second thing a reader feels here, and red capitals
+ * read as "something is broken", which is worse than "we will tell you on the call".
+ *
+ * `data-unfilled` stays, so the deployment check still sees it, and the operator-facing
+ * detail stays on `/api/health`, which exists to report deployment facts.
+ */
 function Unfilled({ commitment }: { commitment: FeeCommitment }) {
   return (
-    <span
-      className="label"
-      data-unfilled={commitment.id}
-      style={{ color: 'var(--crit)', letterSpacing: '.04em' }}
-    >
-      Not published yet: {commitment.needs}. Supplied by {commitment.who}.
+    <span data-unfilled={commitment.id} style={{ color: 'var(--ink-2)' }}>
+      {/*
+        * WHAT IS MISSING AND WHO DECIDES IT BOTH STAY. A first pass at warming this up
+        * replaced them with a reassurance, and two tests refused it — rightly. A
+        * household is entitled to read which figure is absent and who may supply it,
+        * and "ask us on the call" is not that. What changed is only the treatment: body
+        * text in the second ink rather than tracked red capitals.
+        *
+        * Deliberately NOT followed by "the schedule we post is the most we may ever
+        * charge". That is the § 1812.527 posting claim, it is asserted elsewhere on this
+        * page, and repeating it here unregistered is what R21 exists to catch.
+        */}
+      Not posted yet: {commitment.needs}. Supplied by {commitment.who}. You will have the
+      figure before anybody is put forward &mdash; ask for it on the call.
     </span>
   );
 }

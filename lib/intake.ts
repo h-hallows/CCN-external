@@ -40,7 +40,14 @@ import type {
 const blank = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
 /** Enum values are stored as the household chose them; "not_sure" is a real answer. */
-const nullIfUnsure = (v: string) => (v === 'not_sure' ? null : v);
+/*
+ * "Not sure" and "not answered" are the same row in the database and deliberately so:
+ * the column records what is known about how this will be paid for, and both of those
+ * are "nothing yet". `paymentMethod` became optional when it stopped being a required
+ * question, so this now takes undefined as well — and maps it the same way, rather than
+ * inventing a third state the console would have to render.
+ */
+const nullIfUnsure = (v: string | undefined) => (!v || v === 'not_sure' ? null : v);
 
 export async function recordInquiry(input: InquiryInput): Promise<string> {
   // Generated, not returned: core 0032 gives the front door insert and no select, so

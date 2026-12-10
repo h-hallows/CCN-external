@@ -185,7 +185,7 @@ export function Field({
 
   return (
     <div>
-      <label htmlFor={id} className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
+      <label htmlFor={id} className="field-label" style={{ display: 'block', marginBottom: '.35rem' }}>
         {label}
       </label>
       {control}
@@ -528,9 +528,13 @@ export function Submit({
   const sending = result.state === 'sending';
   return (
     <>
+      {/* `btn-lg`: this is the most consequential press on the site and it rendered at
+          13px, smaller than the body text above it, while its label branches to
+          "Request a nurse" or "Request a caregiver" as the reader chooses. Size and
+          padding only — the radius cap and the absence of a shadow stay. */}
       <button
         type="submit"
-        className="btn btn-primary"
+        className="btn btn-primary btn-lg"
         aria-disabled={sending}
         onClick={(event) => { if (sending) event.preventDefault(); }}
       >

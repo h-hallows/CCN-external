@@ -40,7 +40,7 @@ export default async function ProRate() {
 
         <div style={{ marginTop: '1.5rem' }}>
           <SaveForm action={updateRate}>
-            <label htmlFor="rateHourly" className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
+            <label htmlFor="rateHourly" className="field-label" style={{ display: 'block', marginBottom: '.35rem' }}>
               Your hourly rate
             </label>
             <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', maxWidth: '12rem' }}>

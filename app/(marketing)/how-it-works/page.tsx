@@ -127,6 +127,22 @@ export default function HowItWorks() {
       <Stack gap="lg">
         <Section>
           <h1>How it works</h1>
+          {/*
+            * Eleven of the twelve marketing pages open with a lede; this one went from a
+            * 54px heading straight into "1.", which assumes the reader has already
+            * decided. The lede is where she is told this is going to be manageable.
+            *
+            * AND IT CARRIES NO INTERVAL, which the first draft of it did — "usually a
+            * few days, and the same day when a hospital has set a date". R21 refused it,
+            * correctly: that is a response-time promise, § 1812.533(b)(1) attaches to it
+            * the moment it is published, and `response.first-referral-24h` is registered
+            * and WITHHELD for exactly that reason until `p50FirstReferralHours` supports
+            * a sentence. Orienting the reader does not require promising her a date.
+            */}
+          <p className="lede">
+            Each step from the first call to somebody being in the house, and what is
+            needed from you at each one.
+          </p>
           <Prose>
             <ol>
               <li>

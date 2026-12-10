@@ -62,14 +62,14 @@ export default async function ProProfile() {
               gridTemplateColumns: 'repeat(auto-fit, minmax(14rem, 1fr))',
             }}>
               <div>
-                <label htmlFor="phone" className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
+                <label htmlFor="phone" className="field-label" style={{ display: 'block', marginBottom: '.35rem' }}>
                   Phone
                 </label>
                 <input id="phone" name="phone" type="tel" maxLength={32}
                   defaultValue={me.phone ?? ''} style={fieldStyle} />
               </div>
               <div>
-                <label htmlFor="email" className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
+                <label htmlFor="email" className="field-label" style={{ display: 'block', marginBottom: '.35rem' }}>
                   Email
                 </label>
                 <input id="email" name="email" type="email" maxLength={200}
@@ -100,7 +100,7 @@ export default async function ProProfile() {
             label="Save photograph"
             footnote="Stored with your agreement in the same step, or not at all — the database will not keep a photograph of you without it."
           >
-            <label htmlFor="photoUrl" className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
+            <label htmlFor="photoUrl" className="field-label" style={{ display: 'block', marginBottom: '.35rem' }}>
               Link to your photograph (leave empty to remove it)
             </label>
             <input id="photoUrl" name="photoUrl" type="url" maxLength={500}

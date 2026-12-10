@@ -116,7 +116,7 @@ export default async function ProCredentials() {
           label="Send it to us"
           footnote="This goes into our queue. It does not change what you are eligible for until we have checked it — that step is the one that matters."
         >
-          <label htmlFor="type" className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
+          <label htmlFor="type" className="field-label" style={{ display: 'block', marginBottom: '.35rem' }}>
             What is it
           </label>
           <select id="type" name="type" defaultValue="" style={fieldStyle}>
@@ -126,12 +126,12 @@ export default async function ProCredentials() {
             ))}
           </select>
 
-          <label htmlFor="identifier" className="label" style={{ display: 'block', margin: '1.1rem 0 .35rem' }}>
+          <label htmlFor="identifier" className="field-label" style={{ display: 'block', margin: '1.1rem 0 .35rem' }}>
             Its number, if it has one
           </label>
           <input id="identifier" name="identifier" type="text" maxLength={120} style={fieldStyle} />
 
-          <label htmlFor="file" className="label" style={{ display: 'block', margin: '1.1rem 0 .35rem' }}>
+          <label htmlFor="file" className="field-label" style={{ display: 'block', margin: '1.1rem 0 .35rem' }}>
             A copy of it
           </label>
           <input
@@ -147,7 +147,7 @@ export default async function ProCredentials() {
             someone asks years from now.
           </p>
 
-          <label htmlFor="note" className="label" style={{ display: 'block', margin: '1.1rem 0 .35rem' }}>
+          <label htmlFor="note" className="field-label" style={{ display: 'block', margin: '1.1rem 0 .35rem' }}>
             Anything we should know (optional)
           </label>
           <textarea id="note" name="note" rows={3} maxLength={1000} style={fieldStyle} />

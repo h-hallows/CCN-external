@@ -72,10 +72,21 @@ export const InquirySchema = z.object({
   patternNote: z.string().trim().max(400, ceiling('detail')).optional(),
   startNote: z.string().trim().max(200, ceiling('detail')).optional(),
   urgency: z.enum(URGENCIES, choose('when it is needed')),
+  /*
+   * OPTIONAL, AND IT USED TO BE REQUIRED. A frightened person at eleven at night was
+   * asked how she intends to pay before anybody had spoken to her. The hint beside the
+   * field does a lot of work apologising for it — "it changes nothing about who we would
+   * put forward" — which is the tell that the question should not have been mandatory.
+   *
+   * "Not sure" is still an option and is still the honest answer for most people at that
+   * hour. A REQUIRED field reads as "we need this before we will help you" whatever its
+   * options say, and every required field is a point at which somebody decides this is
+   * too much tonight and closes the tab.
+   */
   paymentMethod: z.enum(
     ['private', 'ltc_policy', 'va', 'not_sure'],
     choose('how it is likely to be paid for, or "not sure"'),
-  ),
+  ).optional(),
   message: z.string().trim().max(2000, ceiling('detail')).optional(),
   sourcePath: z.string().max(300),                      // hidden; which page it came from
   honeypot: z.literal('').optional(),

@@ -1,22 +1,46 @@
 @import 'tailwindcss';
 
 /*
- * Deliberately not a marketplace.
+ * Deliberately not a marketplace, and deliberately not cold either.
  *
  * Deep blue, emoji section markers, star ratings and counter tiles read as a gig app.
  * At $40–110 an hour to this clientele that signals volume, when the household is
  * buying judgement. The register to aim at is a private practice or a family office:
  * restrained, typographic, generous space, no badges.
  *
- * Warm paper, graphite ink, oxblood accent. Serif display for authority, grotesque for
- * UI, mono for data.
+ * WHAT CHANGED, AND THE ARGUMENT FOR IT. This said "warm paper, graphite ink, oxblood
+ * accent" and then set `--paper: #FBF9F6` over `--surface: #FFFFFF` — a two per cent
+ * tint, with pure white under every card, every form field and the header. The warmth
+ * was in the comment and not on the screen. And the one strongly coloured thing a reader
+ * met, the oxblood, is a wine red with a blue cast: the colour of a solicitor's letter.
+ * For a frightened adult child reading this at eleven at night after a discharge,
+ * restraint is right and coldness is not, and the old palette had them confused.
+ *
+ * So: real cream paper, a sheet WARMER than the page under cards and fields so they lift
+ * without a shadow, brown-black ink rather than graphite, and the accent rotated from
+ * wine to clay — the same depth and saturation, about twenty degrees warmer in hue.
+ * Nothing got brighter, nothing got rounder, nothing got a badge. No pure white anywhere,
+ * which is the single biggest gain in this file.
+ *
+ * THE OXBLOOD IS KEPT AND PROMOTED. #6B2733 is now `--crit`: the deepest, most formal
+ * thing here, used only where something has gone wrong or a fact is missing. It is also
+ * now 21.8 ΔE76 away from `--accent`, so an error no longer looks like a link — in the
+ * old palette those two were the same wine family.
+ *
+ * Every value was measured rather than chosen by eye, with the same relative-luminance
+ * arithmetic `tests/accessibility.test.ts` uses. The tightest body-text figure in the
+ * file is 4.91:1 and the tightest control border is 3.43:1, both above what the previous
+ * palette shipped.
+ *
+ * Warm cream paper, brown-black ink, clay accent. Serif display for authority, grotesque
+ * for UI, mono for data.
  */
 :root {
-  --paper:       #FBF9F6;
-  --surface:     #FFFFFF;
-  --surface-2:   #F3EFEA;
-  --ink:         #1A1715;
-  --ink-2:       #55504A;
+  --paper:       #F8F2E8;
+  --surface:     #FEFBF6;
+  --surface-2:   #EFE7D9;
+  --ink:         #221C16;
+  --ink-2:       #514840;
   /*
    * THE THIRD INK IS READ BY PEOPLE, SO IT CLEARS 4.5:1.
    *
@@ -38,9 +62,9 @@
    * for the portal override below as well — a token fixed in one theme and left in the
    * other is half a fix.
    */
-  --ink-3:       #6E675F;
-  --line:        #E2DCD4;
-  --line-2:      #C9C1B7;
+  --ink-3:       #6B6153;
+  --line:        #E7DCCA;
+  --line-2:      #CEC1AB;
   /*
    * THE EDGE OF A CONTROL IS NOT A HAIRLINE. § 1.4.11 wants 3:1 of anything you need to
    * see in order to find a control, and a text field here is a white box on warm white
@@ -53,13 +77,13 @@
    * the one that has to be found. 3.79 / 3.60 / 3.31 against surface, paper and
    * surface-2.
    */
-  --control-border: #8A8278;
-  --accent:      #6B2733;   /* oxblood */
-  --accent-2:    #8A3845;
-  --accent-soft: #F4E9EA;
-  --ok:          #2A6145;
-  --warn:        #8A5A00;
-  --crit:        #A33227;
+  --control-border: #857A68;
+  --accent:      #8D3B2A;
+  --accent-2:    #9E4A36;
+  --accent-soft: #F8E8DD;
+  --ok:          #1C5A5A;
+  --warn:        #7C570F;
+  --crit:        #6B2733;
 
   --display: "Spectral", Georgia, serif;
   --sans:    "Libre Franklin", -apple-system, "Helvetica Neue", Arial, sans-serif;
@@ -128,23 +152,23 @@
  * variant: it is read once, in daylight, by somebody deciding whether to call.
  */
 [data-surface='portal'] {
-  --paper:       #15120F;
-  --surface:     #1C1815;
-  --surface-2:   #241F1B;
-  --ink:         #EDE8E2;
-  --ink-2:       #B7AFA6;
+  --paper:       #18120D;
+  --surface:     #201913;
+  --surface-2:   #2A221B;
+  --ink:         #F2E9DC;
+  --ink-2:       #BFB2A1;
   /* 4.88 / 4.61 / 4.27 against the three portal backgrounds — the last one under AA.
    * Raised with the light one rather than after somebody notices, because the same
    * `.label` rule sets every field label on the provider screens too. 5.43 / 5.13 /
    * 4.75, and 4.64 on --accent-soft. */
-  --ink-3:       #92897F;
-  --line:        #332C26;
-  --line-2:      #463D35;
+  --ink-3:       #9B8E7C;
+  --line:        #362C23;
+  --line-2:      #4B3F33;
   /* The same 3:1 rule, measured against the dark backgrounds: 3.83 / 3.62 / 3.35. */
-  --control-border: #787066;
-  --accent:      #C98792;
-  --accent-2:    #D79DA6;
-  --accent-soft: #2A1F21;
+  --control-border: #7F7467;
+  --accent:      #DFA088;
+  --accent-2:    #ECB4A0;
+  --accent-soft: #2E201A;
   color-scheme: dark;
 }
 
@@ -353,11 +377,44 @@ a:hover { color: var(--accent-2); }
 main[tabindex='-1']:focus { outline: none; }
 
 /* Uppercase labels get the tracking that makes them legible at small sizes. */
+/*
+ * ONE CLASS WAS DOING TWO INCOMPATIBLE JOBS, and the second one was shouting at people.
+ *
+ * `.label` is right for a kicker — "CENTURY CITY AND WEST LOS ANGELES" over a headline,
+ * the eyebrow on a card. Tracked small caps there is a typographic signal and reads as
+ * considered.
+ *
+ * It was also the class on EVERY VISIBLE FORM LABEL ON THE SITE. The enquiry form — the
+ * door this business runs on — printed "YOUR NAME", "YOUR PHONE", "WHO IT IS FOR" and
+ * "HOW IT IS LIKELY TO BE PAID FOR" in 13px tracked uppercase. All caps destroys word
+ * shape, which measurably slows reading, and the comment at the top of this file already
+ * notes that this readership skews old. The register of tracked small caps over boxed
+ * inputs is a tax form. It was the single biggest reason this site felt bureaucratic,
+ * and it was one rule.
+ *
+ * So: two classes, by job. `.eyebrow` keeps the treatment for kickers. `.field-label` is
+ * what a person is being ASKED for — sentence case, body size, and `--ink-2`, which is
+ * darker than `--ink-3` and therefore improves the contrast the accessibility suite
+ * measures rather than risking it.
+ *
+ * `.label` is kept as an alias of `.eyebrow` so nothing that has not been moved yet
+ * breaks; every form label in this repository has been moved.
+ */
+.eyebrow,
 .label {
   font-size: var(--step--1);
   text-transform: uppercase;
   letter-spacing: .08em;
   color: var(--ink-3);
+}
+
+.field-label {
+  display: block;
+  font-size: var(--step-0);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-2);
 }
 
 /* Tabular numerals wherever rates or dates align down a column. */
@@ -435,6 +492,23 @@ select {
  */
 .btn {
   min-height: var(--control-min-target);
+}
+
+/*
+ * THE ACTION SOMEBODY CAME FOR SHOULD NOT BE THE SMALLEST TEXT ON THE PAGE.
+ *
+ * `.btn` is `--step--1`, so the enquiry form's submit — the most consequential press on
+ * this site, whose label branches to "Request a nurse" or "Request a caregiver" as the
+ * reader chooses — rendered as a 13px pill, visually equal to the secondary link beside
+ * it and smaller than the body text above it.
+ *
+ * Size and padding only. The 6px radius cap stays and so does the absence of a shadow:
+ * rounder corners and elevation are the gig-app signature this file's opening comment
+ * was written to avoid, and "friendlier" is exactly the brief that would tempt them.
+ */
+.btn-lg {
+  font-size: var(--step-0);
+  padding: .85rem 1.6rem;
 }
 
 /*

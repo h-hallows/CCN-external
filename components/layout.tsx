@@ -121,7 +121,7 @@ export function Labelled({
 
   return (
     <div style={style}>
-      <label htmlFor={id} className="label" style={{ display: 'block', marginBottom: '.35rem' }}>
+      <label htmlFor={id} className="field-label" style={{ display: 'block', marginBottom: '.35rem' }}>
         {label}
       </label>
       {control}

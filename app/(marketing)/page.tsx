@@ -4,6 +4,7 @@ import { Prose, Section, Stack } from '@/components/layout';
 import { DISPLAY_NAME, LEGAL_NAME, publicMetadata, brandBlockers } from '@/lib/brand';
 import { AREA_OPTIONS, CARE_OPTIONS } from '@/lib/vocabulary';
 import { businessSchema } from '@/lib/schema';
+import { Claim } from '@/components/Claim';
 
 export const metadata: Metadata = publicMetadata({
   // `absolute`, or the root template appends the name to itself.
@@ -50,7 +51,7 @@ export default function Home() {
 
       <Stack gap="lg">
         <Section>
-          <p className="label">Century City and West Los Angeles</p>
+          <p className="eyebrow">Century City and West Los Angeles</p>
           <h1>Care at home, arranged by someone who answers the phone.</h1>
           <p className="lede">
             We are a referral registry. We keep a small roster of experienced nurses and
@@ -64,10 +65,32 @@ export default function Home() {
             * route it should have pointed at had no form attached to it at all.
             */}
           <p style={{ display: 'flex', flexWrap: 'wrap', gap: '.75rem', marginTop: '1.75rem' }}>
-            <Link href="/enquire" className="btn btn-primary">Arrange care</Link>
+            <Link href="/enquire" className="btn btn-primary btn-lg">Arrange care</Link>
             <Link href="/how-it-works" className="btn">How it works</Link>
           </p>
+          {/*
+            * THE TWO QUESTIONS A FRIGHTENED READER ACTUALLY HAS, answered above the fold.
+            *
+            * This paragraph used to open with "You engage the provider directly and
+            * agree the rate with them" — a legal-shape disclaimer, correct, and said
+            * three more times further down this same page. It was the first thing after
+            * the call to action, and it buried the warmest line on the site behind it.
+            *
+            * The reader here is usually an adult child, often at night, often after a
+            * hospital has given her a discharge date. She is asking "can you help me
+            * tonight" and "what happens if this goes wrong". Neither was answered until
+            * she had scrolled past four sections.
+            *
+            * The second sentence is `service.rereferral-14d` from the register, not a
+            * retyped version of it — it is bound to the fourteen-day trigger in the
+            * database, and the whole point of the register is that a sentence this
+            * load-bearing cannot drift from what the schema enforces.
+            */}
           <p style={{ marginTop: '1.25rem', color: 'var(--ink-2)' }}>
+            If someone is being discharged tomorrow, say so &mdash; we work that day.{' '}
+            <Claim id="service.rereferral-14d" />
+          </p>
+          <p style={{ marginTop: '.75rem', color: 'var(--ink-2)' }}>
             You engage the provider directly and agree the rate with them. We make the
             introduction, hold the paperwork, and stay reachable when something changes
             at eight on a Sunday morning.
